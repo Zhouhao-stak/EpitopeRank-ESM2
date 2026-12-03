@@ -115,7 +115,11 @@ rMATS JC 五類剪接事件 + 樣本中繼資料 / 臨床肽段表
 
 1. **v5-beta Mut–WT 生物物理孿生殘差頭**：
    在 **ITSNdb 176 對** 臨床突變/野生型（Mut–WT）配對資料集上按嚴格 5 折作者分組（OOF）擬合，凍結 v4 底座參數（`<0.01 ms` 推論，無 WT 時 100% 零遺忘退回 v4 分數）：
-   $$\text{logit}_{\text{v5b}} = \text{logit}(\text{v4}) + 0.095 \cdot \frac{\Delta\text{KD}}{3.0} + 0.141 \cdot (\Delta\text{Chg} - 0.35) + 0.077 \cdot (\text{is\_tcr} - 0.5)$$
+
+   ```math
+   \text{logit}_{\text{v5b}} = \text{logit}(\text{v4}) + 0.095 \cdot \frac{\Delta\text{KD}}{3.0} + 0.141 \cdot (\Delta\text{Chg} - 0.35) + 0.077 \cdot (\text{is\_tcr} - 0.5)
+   ```
+
    - ITSNdb 5 折 OOF AUROC 由 `0.6919` 提升至 **`0.7066`**。
 2. **TESLA 多組學臨床融合引擎**（Wells et al., *Cell* 2020，6 名黑色素瘤/NSCLC 患者，`N=511`，陽性率 6.46%）：
    基於嚴格 **留一患者交叉驗證（LOPO-CV）** 標定：
