@@ -4,7 +4,7 @@
 
 # EpitopeRank-ESM2
 
-[简体中文](README.md) · [繁體中文](README.zh-TW.md) · **English**
+[简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **English**
 
 **In one sentence**: feed in alternative-splicing events and sample peptide tables, get ranked neoantigen candidates with immunogenicity scores and A/B/C/D tiers, plus a publication-quality interactive HTML report.
 
@@ -48,8 +48,21 @@ Full setup and API details: [8. Quick start & configuration](#8-quick-start--con
 
 ---
 
+## Interface demo video
+
+[![EpitopeRank workspace demo: click to watch](docs/assets/demo/cover.jpg)](docs/assets/demo/epitoperank-demo.mp4)
+
+**[▶ Watch the interface demo (MP4, about 46 seconds)](docs/assets/demo/epitoperank-demo.mp4)** · No narration; on-screen captions are in Chinese.
+
+The walkthrough covers the project workspace, rMATS analysis, splice-event filtering, the neoantigen and ESM-2 page, sample peptide and HLA input, visualizations, and reports.
+
+> **Demo scope:** The recording uses isolated empty API responses and built-in example inputs. It shows interface navigation; it does not run an analysis, prediction, or report export. Predicted immunogenicity requires experimental validation.
+
+---
+
 ## Table of Contents
 
+- [Interface demo video](#interface-demo-video)
 - [Key Highlights](#1-key-highlights)
 - [Architecture & Model Design](#2-architecture--model-design)
 - [Dataset Curation & 2-Stage 5-Fold Fine-Tuning](#3-dataset-curation--2-stage-5-fold-fine-tuning)
