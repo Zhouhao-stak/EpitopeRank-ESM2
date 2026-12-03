@@ -14,8 +14,7 @@ import statistics
 from pathlib import Path
 
 LAB_ROOT = Path(__file__).resolve().parent.parent
-
-
+# 中文维护说明：加载 _load_v3_eval；输入参数：无显式参数；具体约束见函数体及原有文档。
 def _load_v3_eval():
     here = Path(__file__).resolve().parent
     for cand in (here / "03_evaluate_v3_hla.py", LAB_ROOT / "stage3_hla" / "03_evaluate_v3_hla.py"):
@@ -38,8 +37,7 @@ def score_ensemble(fold_dirs: list[Path], pairs: list[tuple[str, str]], v3e) -> 
         del scorer
     n = max(1, len(fold_dirs))
     return [round(v / n, 4) for v in acc]
-
-
+# 中文维护说明：程序入口 main；输入参数：无显式参数；具体约束见函数体及原有文档。
 def main() -> None:
     parser = argparse.ArgumentParser(description="v4 5 折集成体检")
     parser.add_argument("--outputs_dir", type=Path, required=True, help="包含 fold_0..fold_4 的目录")

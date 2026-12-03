@@ -1,0 +1,23 @@
+{
+  "health": {
+    "status": "ok",
+    "version": "1.4.2",
+    "llm_configured": true
+  },
+  "/": {
+    "status": 200,
+    "bytes": 463955
+  },
+  "/assets/opencc-cn2t.js": {
+    "status": 200,
+    "bytes": 1100656
+  },
+  "/assets/logo.png": {
+    "status": 200,
+    "bytes": 78139
+  },
+  "/api/peptide/capabilities": {
+    "status": 200,
+    "bytes": 4302
+  }
+}

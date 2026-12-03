@@ -1,0 +1,227 @@
+[
+  {
+    "method": "GET",
+    "path": "/",
+    "handler": "index"
+  },
+  {
+    "method": "GET",
+    "path": "/assets/opencc-cn2t.js",
+    "handler": "traditional_chinese_converter"
+  },
+  {
+    "method": "GET",
+    "path": "/assets/logo.png",
+    "handler": "brand_logo"
+  },
+  {
+    "method": "GET",
+    "path": "/favicon.ico",
+    "handler": "favicon"
+  },
+  {
+    "method": "GET",
+    "path": "/api/health",
+    "handler": "health"
+  },
+  {
+    "method": "GET",
+    "path": "/api/llm/status",
+    "handler": "llm_status_endpoint"
+  },
+  {
+    "method": "POST",
+    "path": "/api/llm/config",
+    "handler": "llm_config"
+  },
+  {
+    "method": "GET",
+    "path": "/api/esm2/status",
+    "handler": "esm2_status_endpoint"
+  },
+  {
+    "method": "POST",
+    "path": "/api/esm2/config",
+    "handler": "esm2_config_endpoint"
+  },
+  {
+    "method": "GET",
+    "path": "/api/projects",
+    "handler": "projects"
+  },
+  {
+    "method": "GET",
+    "path": "/api/storage",
+    "handler": "storage"
+  },
+  {
+    "method": "GET",
+    "path": "/api/status/{project_id}",
+    "handler": "status"
+  },
+  {
+    "method": "GET",
+    "path": "/api/projects/{project_id}/events",
+    "handler": "project_events"
+  },
+  {
+    "method": "DELETE",
+    "path": "/api/projects/{project_id}",
+    "handler": "delete_project"
+  },
+  {
+    "method": "POST",
+    "path": "/api/projects/{project_id}/export",
+    "handler": "export_project"
+  },
+  {
+    "method": "POST",
+    "path": "/api/projects/{project_id}/reveal-bundle",
+    "handler": "reveal_project_bundle"
+  },
+  {
+    "method": "POST",
+    "path": "/api/projects/{project_id}/package",
+    "handler": "package_project"
+  },
+  {
+    "method": "POST",
+    "path": "/api/analyze",
+    "handler": "analyze"
+  },
+  {
+    "method": "POST",
+    "path": "/api/ingest/preview",
+    "handler": "ingest_preview"
+  },
+  {
+    "method": "POST",
+    "path": "/api/ingest/apply",
+    "handler": "ingest_apply"
+  },
+  {
+    "method": "POST",
+    "path": "/api/ingest/groups",
+    "handler": "ingest_groups"
+  },
+  {
+    "method": "GET",
+    "path": "/api/neoantigen/workflow/{workflow_id}",
+    "handler": "neo_workflow_get"
+  },
+  {
+    "method": "GET",
+    "path": "/api/neoantigen/readiness/{project_id}",
+    "handler": "neo_readiness"
+  },
+  {
+    "method": "POST",
+    "path": "/api/neoantigen/workflow/start",
+    "handler": "neo_workflow_start"
+  },
+  {
+    "method": "POST",
+    "path": "/api/neoantigen/workflow/advance",
+    "handler": "neo_workflow_advance"
+  },
+  {
+    "method": "POST",
+    "path": "/api/neoantigen/column-map",
+    "handler": "neo_column_map"
+  },
+  {
+    "method": "POST",
+    "path": "/api/neoantigen/cds-upload",
+    "handler": "neo_cds_upload"
+  },
+  {
+    "method": "POST",
+    "path": "/api/orf/build",
+    "handler": "orf_build"
+  },
+  {
+    "method": "POST",
+    "path": "/api/neoantigen/run",
+    "handler": "neoantigen_run"
+  },
+  {
+    "method": "GET",
+    "path": "/api/neoantigen/file",
+    "handler": "neoantigen_file"
+  },
+  {
+    "method": "POST",
+    "path": "/api/neoantigen/reveal",
+    "handler": "neoantigen_reveal"
+  },
+  {
+    "method": "GET",
+    "path": "/api/peptide/capabilities",
+    "handler": "peptide_capabilities"
+  },
+  {
+    "method": "GET",
+    "path": "/api/peptide/reference",
+    "handler": "peptide_reference"
+  },
+  {
+    "method": "POST",
+    "path": "/api/peptide/predict",
+    "handler": "peptide_predict"
+  },
+  {
+    "method": "POST",
+    "path": "/api/peptide/self-fasta-upload",
+    "handler": "peptide_self_fasta_upload"
+  },
+  {
+    "method": "POST",
+    "path": "/api/peptide/ligandome-upload",
+    "handler": "peptide_ligandome_upload"
+  },
+  {
+    "method": "POST",
+    "path": "/api/peptide/run",
+    "handler": "peptide_run"
+  },
+  {
+    "method": "GET",
+    "path": "/api/peptide/results/{project_id}",
+    "handler": "peptide_saved_results"
+  },
+  {
+    "method": "POST",
+    "path": "/api/peptide/job/start",
+    "handler": "peptide_job_start"
+  },
+  {
+    "method": "GET",
+    "path": "/api/peptide/job/active/{project_id}",
+    "handler": "peptide_job_active"
+  },
+  {
+    "method": "GET",
+    "path": "/api/peptide/job/{job_id}",
+    "handler": "peptide_job_status"
+  },
+  {
+    "method": "GET",
+    "path": "/api/peptide/file",
+    "handler": "peptide_file"
+  },
+  {
+    "method": "POST",
+    "path": "/api/upload",
+    "handler": "upload"
+  },
+  {
+    "method": "GET",
+    "path": "/api/report/{project_id}",
+    "handler": "report"
+  },
+  {
+    "method": "GET",
+    "path": "/api/figure/{project_id}/{figure_name}",
+    "handler": "figure"
+  }
+]

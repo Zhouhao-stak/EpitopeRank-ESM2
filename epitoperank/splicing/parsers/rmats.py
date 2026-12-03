@@ -24,12 +24,15 @@ from __future__ import annotations
 
 import csv
 import gzip
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
 from epitoperank.splicing.schema import StandardEvent, _to_float, _to_int
+
+logger = logging.getLogger(__name__)
 
 #: 支持的五类可变剪接事件。
 EVENT_TYPES: tuple[str, ...] = ("SE", "A5SS", "A3SS", "MXE", "RI")
@@ -61,8 +64,9 @@ _HEADER_SIGNATURES: tuple[tuple[str, frozenset[str]], ...] = (
     ("SE", frozenset({"exonstart_0base", "upstreames", "downstreames"})),
     # rMATS 官方文档：[AS_Event] 的 A3SS/A5SS 事件列为
     # longExonStart_0base / longExonEnd / shortES / shortEE / flankingES / flankingEE，
-    # 注意短型用的是 shortES/shortEE，不是 shortExonStart。
+    # 同时兼容历史/合成表的 shortExonStart_0base / shortExonEnd 别名。
     ("A3SS/A5SS", frozenset({"longexonstart_0base", "shortes", "flankinges"})),
+    ("A3SS/A5SS", frozenset({"longexonstart_0base", "shortexonstart_0base", "flankinges"})),
 )
 
 #: 判定“这确实是一张 rMATS 表”的必需信号（任一命中即可进入解析）。
@@ -155,6 +159,47 @@ def _numbers(value: Any, cast: type[float] | type[int]) -> list[float] | list[in
 def _mean(values: list[float]) -> float | None:
     """返回数值列表的算术平均值，空列表返回 None。"""
     return sum(values) / len(values) if values else None
+
+
+def _inverted_coordinate_reason(event_type: str, row: Mapping[str, str]) -> str | None:
+    """校验 rMATS 事件坐标是否存在 start > end 倒置异常（1-based 闭区间下 start_0base + 1 > end）。"""
+    pairs_by_type: dict[str, tuple[tuple[str, str], ...]] = {
+        "SE": (("exonstart_0base", "exonend"), ("upstreames", "upstreamee"), ("downstreames", "downstreamee")),
+        "RI": (("riexonstart_0base", "riexonend"), ("upstreames", "upstreamee"), ("downstreames", "downstreamee")),
+        "A5SS": (
+            ("longexonstart_0base", "longexonend"),
+            ("shortes", "shortee"),
+            ("shortexonstart_0base", "shortexonend"),
+            ("flankinges", "flankingee"),
+        ),
+        "A3SS": (
+            ("longexonstart_0base", "longexonend"),
+            ("shortes", "shortee"),
+            ("shortexonstart_0base", "shortexonend"),
+            ("flankinges", "flankingee"),
+        ),
+        "MXE": (
+            ("1stexonstart_0base", "1stexonend"),
+            ("2ndexonstart_0base", "2ndexonend"),
+            ("upstreames", "upstreamee"),
+            ("downstreames", "downstreamee"),
+        ),
+    }
+    for start_col, end_col in pairs_by_type.get(event_type, ()):
+        raw_s, raw_e = row.get(start_col, ""), row.get(end_col, "")
+        if not raw_s or not raw_e:
+            continue
+        try:
+            s_1based = int(float(raw_s)) + 1
+            e_1based = int(float(raw_e))
+        except ValueError:
+            continue
+        if s_1based > e_1based:
+            return (
+                f"ERR_INVERTED_COORDINATES: {start_col}+1 ({s_1based}) > "
+                f"{end_col} ({e_1based})"
+            )
+    return None
 
 
 def _coordinates(event_type: str, row: Mapping[str, str]) -> str:
@@ -412,17 +457,38 @@ def parse_rmats_file(
         # 免得把日志、说明文件解析成一堆空事件。
         if not any(marker in field_names for marker in _TABLE_MARKERS):
             return []
-        for raw in reader:
+        table_mode = count_mode_from_filename(path.name) or (
+            "JCEC" if any("jcec" in name for name in field_names) else "JC"
+        )
+        group_summary = (
+            f"group1({len(group1)}):{','.join(group1[:3])}"
+            + ("..." if len(group1) > 3 else "")
+            + f"|group2({len(group2)}):{','.join(group2[:3])}"
+            + ("..." if len(group2) > 3 else "")
+        ) if (group1 or group2) else ""
+        for row_num, raw in enumerate(reader, start=2):
             row = _record(raw)
+            coord_err = _inverted_coordinate_reason(event_type, row)
+            if coord_err is not None:
+                logger.warning(
+                    "跳过 %s 第 %d 行（event_id=%s:%s）：%s",
+                    path.name,
+                    row_num,
+                    event_type,
+                    _pick(row, "id") or row_num,
+                    coord_err,
+                )
+                continue
             control_psi = _numbers(_pick(row, "inclevel1", "inc_level_1", "psi_1"), float)
             experiment_psi = _numbers(_pick(row, "inclevel2", "inc_level_2", "psi_2"), float)
             mean_control, mean_experiment = _mean(control_psi), _mean(experiment_psi)
-            inclusion = sum(_numbers(_pick(row, "ijc_sample_1", "ijc_sample1"), int)) + sum(
-                _numbers(_pick(row, "ijc_sample_2", "ijc_sample2"), int)
-            )
-            exclusion = sum(_numbers(_pick(row, "sjc_sample_1", "sjc_sample1"), int)) + sum(
-                _numbers(_pick(row, "sjc_sample_2", "sjc_sample2"), int)
-            )
+            ijc1 = sum(_numbers(_pick(row, "ijc_sample_1", "ijc_sample1"), int))
+            ijc2 = sum(_numbers(_pick(row, "ijc_sample_2", "ijc_sample2"), int))
+            sjc1 = sum(_numbers(_pick(row, "sjc_sample_1", "sjc_sample1"), int))
+            sjc2 = sum(_numbers(_pick(row, "sjc_sample_2", "sjc_sample2"), int))
+            inclusion = ijc1 + ijc2
+            exclusion = sjc1 + sjc2
+            ijc_sjc_summary = f"IJC1={ijc1};SJC1={sjc1};IJC2={ijc2};SJC2={sjc2}"
             psi_values = [*control_psi, *experiment_psi]
             psi_by_sample = {
                 sample_id: psi_values[index]
@@ -434,6 +500,10 @@ def parse_rmats_file(
                 if mean_control is None or mean_experiment is None
                 else round(mean_experiment - mean_control, 6)
             )
+            if delta is None:
+                explicit_diff = _to_float(_pick(row, "incleveldifference", "delta_psi"))
+                if explicit_diff is not None:
+                    delta = round(-explicit_diff, 6)
             events.append(
                 StandardEvent(
                     event_id=f"{event_type}:{_pick(row, 'id') or len(events) + 1}",
@@ -455,6 +525,10 @@ def parse_rmats_file(
                     exclusion_reads=exclusion,
                     total_support_reads=inclusion + exclusion,
                     valid_sample_count=len(psi_by_sample),
+                    source_file=path.name,
+                    source_table_type=table_mode,
+                    ijc_sjc_summary=ijc_sjc_summary,
+                    sample_groups=group_summary,
                 )
             )
     return events

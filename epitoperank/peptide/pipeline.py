@@ -30,33 +30,65 @@ from epitoperank.neoantigen_evidence import assess_nmd
 
 from . import esm2_client, properties
 from .binding_tiers import classify as classify_binding_rank
+from .compliance import (
+    ERR_OFFLINE_BLOCKED,
+    InsecureTransportError,
+    OfflineModeError,
+    is_offline_mode,
+)
 from .filters import SelfFilterResult, scan_proteomes
 from .hla import HlaAllele, parse_panel, split_by_class
 from .iedb import DEFAULT_METHODS, IedbClient, IedbError, METHODS
-from .scoring import DEFAULT_WEIGHTS, describe as describe_scoring, rank as rank_rows
+from .immunopeptidome import filter_peptides as filter_normal_ligandome
+from . import remote_predictor
+from .scoring import (
+    DEFAULT_WEIGHTS,
+    dedupe_by_overlap_group,
+    describe as describe_scoring,
+    overlap_group_for,
+    rank as rank_rows,
+    rank_by_mhc_class,
+)
 from .sequences import MHC_I_LENGTHS, file_sha256, normalize_peptide, unique
 
 PEPTIDE_FIELDS = [
-    "event_id", "gene_id", "gene_symbol", "event_type", "fdr", "delta_psi",
-    "peptide", "length", "mhc_class", "start_aa", "junction_aa",
-    "orf_source", "frame_status", "premature_stop", "nmd_risk",
+    "event_id", "source_table_type", "ijc_sjc_summary", "sample_groups",
+    "gene_id", "gene_symbol", "event_type",
+    "chromosome", "strand", "genomic_coordinates", "coordinate_system",
+    "genome_build", "gtf_version",
+    "fdr", "delta_psi",
+    "peptide", "length", "mhc_class", "start_aa", "junction_nt", "junction_aa",
+    "crosses_novel_junction", "origin_region",
+    "transcript_id", "orf_source", "frame_status", "premature_stop", "nmd_risk",
+    "isoform_ambiguity_count",
     "molecular_weight_da", "isoelectric_point", "net_charge_ph7", "gravy",
     "aromaticity", "aliphatic_index", "hydrophobic_fraction", "shannon_entropy",
     "low_complexity", "immunogenicity_score", "p2", "p_omega", "p1",
     "self_hit", "self_hit_proteins", "novelty_status",
+    "immunopeptidome_status", "immunopeptidome_hit", "immunopeptidome_hla",
+    "immunopeptidome_tissues", "immunopeptidome_sources", "immunopeptidome_evidence",
 ]
 PREDICTION_FIELDS = [
-    "peptide", "allele", "mhc_class", "method", "method_label", "score",
-    "percentile_rank", "core", "proteasome_score", "tap_score", "total_score",
-    "processing_score", "mhcnp_probability", "source", "request_id", "raw_json",
+    "peptide", "allele", "mhc_class", "method", "method_label", "overlap_group",
+    "score", "percentile_rank", "core", "proteasome_score", "tap_score",
+    "total_score", "processing_score", "mhcnp_probability", "source",
+    "request_id", "raw_json",
 ]
 RANKED_FIELDS = [
-    "rank", "peptide", "length", "event_id", "gene_symbol", "event_type",
+    "rank", "class_rank", "mhc_class", "peptide", "length", "start_aa",
+    "junction_nt", "junction_aa", "crosses_novel_junction", "origin_region",
+    "event_id", "source_table_type", "ijc_sjc_summary", "sample_groups",
+    "gene_symbol", "event_type", "chromosome", "strand",
+    "genomic_coordinates", "coordinate_system", "genome_build", "gtf_version",
+    "transcript_id", "frame_status", "premature_stop", "isoform_ambiguity_count",
     "fdr", "delta_psi", "best_allele", "percentile_rank", "binding_tier",
-    "mhc_class2_allele", "mhc_class2_percentile", "processing_total_score",
-    "immunogenicity_score", "esm2_v4_score", "bigmhc_im_score", "esm2_immunogenicity",
+    "binding_overlap_group", "mhc_class2_allele", "mhc_class2_percentile",
+    "processing_total_score", "immunogenicity_score",
+    "esm2_status", "esm2_v4_score", "bigmhc_im_score", "esm2_immunogenicity",
     "esm2_fusion_score", "esm2_fusion_tier", "evidence_tier",
-    "composite_score", "components_used", "self_hit", "low_complexity", "nmd_risk",
+    "composite_score", "components_used", "overlap_groups_used",
+    "self_hit", "novelty_status", "low_complexity", "nmd_risk",
+    "immunopeptidome_status", "immunopeptidome_tissues",
 ]
 
 LIMITATIONS = [
@@ -66,6 +98,8 @@ LIMITATIONS = [
     "novelty 只在所提供的正常蛋白序列范围内成立，缺失不代表肿瘤特异。",
     "MHC-II 预测使用含侧翼序列的窗口，模型报告的是 9-mer core 的排名。",
     "缺少 HLA 免疫肽组质谱与实验验证时，不能声称肽被呈递或具有免疫原性。",
+    "正常 HLA 配体组过滤只覆盖被质谱检出过的肽段：未命中不等于不被呈递，"
+    "且过滤强度取决于参考库的组织覆盖度与 HLA 分型深度。",
     "复现率与表达量仅作为排序权重，未设为硬门槛。",
 ]
 
@@ -76,13 +110,16 @@ class PeptideOptions:
 
     alleles: list[str] = field(default_factory=list)
     mhc_class: str = "both"  # class1 | class2 | both
-    predictor: str = "iedb"  # iedb | local | auto | none
+    predictor: str = "auto_local"  # auto_local | local | auto | iedb | none
     methods: dict[int, str] = field(default_factory=lambda: dict(DEFAULT_METHODS))
     processing: bool = True
     stability: bool = False
     mhcnp: bool = False
     lookup_epitopes: bool = False
     self_fastas: list[str] = field(default_factory=list)
+    # 正常组织 HLA 配体组（immunopeptidome）参考表；与 GTEx 表达过滤构成双重生物学过滤。
+    ligandome_tables: list[str] = field(default_factory=list)
+    ligandome_mode: str = "any_allele"  # any_allele | same_allele
     lengths: tuple[int, ...] = MHC_I_LENGTHS
     class2_window: int = 15
     max_predictions: int = 2000
@@ -102,6 +139,8 @@ class PeptideOptions:
             "mhcnp": self.mhcnp,
             "lookup_epitopes": self.lookup_epitopes,
             "self_fastas": list(self.self_fastas),
+            "ligandome_tables": list(self.ligandome_tables),
+            "ligandome_mode": self.ligandome_mode,
             "lengths": list(self.lengths),
             "class2_window": self.class2_window,
             "max_predictions": self.max_predictions,
@@ -113,8 +152,8 @@ class PeptideOptions:
         """校验 MHC 类别、预测器、II 类窗口与等位基因名，非法时抛 ValueError。"""
         if self.mhc_class not in {"class1", "class2", "both"}:
             raise ValueError("mhc_class must be class1, class2 or both")
-        if self.predictor not in {"iedb", "local", "auto", "none"}:
-            raise ValueError("predictor must be iedb, local, auto or none")
+        if self.predictor not in {"auto_local", "iedb", "local", "auto", "none"}:
+            raise ValueError("predictor must be auto_local, local, auto, iedb or none")
         if not self.lengths or any(
             int(item) < 8 or int(item) > 25 for item in self.lengths
         ):
@@ -123,6 +162,8 @@ class PeptideOptions:
             )
         if not 11 <= int(self.class2_window) <= 30:
             raise ValueError("class2_window must be 11-30")
+        if self.ligandome_mode not in {"any_allele", "same_allele"}:
+            raise ValueError("ligandome_mode must be any_allele or same_allele")
         if self.alleles:
             parse_panel(self.alleles, allow_mixed_classes=self.mhc_class == "both")
         elif self.predictor != "none":
@@ -153,13 +194,25 @@ def _float_or_none(value: object) -> float | None:
 # ----------------------------------------------------------------------
 # Candidate collection
 # ----------------------------------------------------------------------
-def _event_metadata(event: object) -> dict[str, object]:
-    """从剪接事件对象上提取 event_id、基因、事件类型、FDR 与 ΔPSI 等字段。"""
+def _event_metadata(event: object, default_sample_groups: str = "") -> dict[str, object]:
+    """从剪接事件对象上提取 6 类溯源中的事件/坐标/样本组字段。"""
+    inc = getattr(event, "inclusion_reads", None)
+    exc = getattr(event, "exclusion_reads", None)
+    ijc_sjc = getattr(event, "ijc_sjc_summary", "") or ""
+    if not ijc_sjc and (inc is not None or exc is not None):
+        ijc_sjc = f"IJC={inc if inc is not None else 0};SJC={exc if exc is not None else 0}"
     return {
         "event_id": getattr(event, "event_id", "") or "",
+        "source_table_type": getattr(event, "source_table_type", "") or getattr(event, "source_tool", "") or "",
+        "ijc_sjc_summary": ijc_sjc,
+        "sample_groups": getattr(event, "sample_groups", "") or default_sample_groups,
         "gene_id": getattr(event, "gene_id", "") or "",
         "gene_symbol": getattr(event, "gene_symbol", "") or "",
         "event_type": getattr(event, "event_type", "") or "",
+        "chromosome": getattr(event, "chromosome", "") or "",
+        "strand": getattr(event, "strand", "") or "",
+        "genomic_coordinates": getattr(event, "genomic_coordinates", "") or "",
+        "coordinate_system": getattr(event, "coordinate_system", "") or "",
         "fdr": getattr(event, "fdr", None),
         "delta_psi": getattr(event, "delta_psi", None),
     }
@@ -175,8 +228,7 @@ def _context(protein: str, start: int, length: int, window: int) -> str:
     right = min(len(protein), left + window)
     left = max(0, right - window)
     return protein[left:right]
-
-
+# 中文维护说明：处理 _nmd_flag；输入参数：altered_cds、declared_stop、last_junction_nt；具体约束见函数体及原有文档。
 def _nmd_flag(altered_cds: str, declared_stop: str, last_junction_nt: str) -> tuple[str, str]:
     """Infer premature stop and heuristic NMD risk (never claims experimental NMD)."""
     cds = altered_cds.strip().upper().replace("U", "T")
@@ -218,9 +270,33 @@ def candidates_from_cds(input_dir: str | Path, cds_table: str | Path, *,
             duplicated.add(event.event_id)
         events[event.event_id] = event
 
+    # 汇总数据集样本分组标签（供溯源字段 ① 回填）
+    group_counts: dict[str, int] = {}
+    for sample in getattr(dataset, "samples", []) or []:
+        grp = str(getattr(sample, "group", "") or "").strip()
+        if grp:
+            group_counts[grp] = group_counts.get(grp, 0) + 1
+    default_sample_groups = ";".join(f"{g}({n})" for g, n in group_counts.items())
+
     candidates: list[dict[str, object]] = []
     skipped: list[dict[str, object]] = []
     table = Path(cds_table)
+    # 若存在同目录 .manifest.json，则提取 genome_build / gtf_version / provenance 回填旧格式 4 列 CDS 表
+    manifest_genome_build = ""
+    manifest_gtf_version = ""
+    manifest_prov_by_event: dict[str, dict[str, object]] = {}
+    sibling_manifest = Path(str(table) + ".manifest.json")
+    if sibling_manifest.is_file():
+        try:
+            mdata = json.loads(sibling_manifest.read_text(encoding="utf-8"))
+            manifest_genome_build = str(mdata.get("genome_build") or mdata.get("reference") or "")
+            manifest_gtf_version = str(mdata.get("gtf_version") or "")
+            for item in mdata.get("provenance") or []:
+                if isinstance(item, dict) and item.get("event_id"):
+                    manifest_prov_by_event[str(item["event_id"])] = item
+        except (OSError, ValueError):
+            pass
+
     text = decode_table_text(table)
     first_line = text.splitlines()[0] if text.strip() else ""
     reader = csv.reader(io.StringIO(text), delimiter=sniff_delimiter(first_line))
@@ -240,49 +316,89 @@ def candidates_from_cds(input_dir: str | Path, cds_table: str | Path, *,
         index = position[name]
         return (row[index] if index < len(row) else "").strip()
 
+    extra_cols = (
+        "orf_source", "frame_status", "premature_stop", "last_junction_nt",
+        "transcript_id", "chromosome", "strand", "genomic_coordinates",
+        "coordinate_system", "genome_build", "gtf_version",
+        "source_table_type", "ijc_sjc_summary", "sample_groups",
+        "isoform_ambiguity_count",
+    )
+
     for line, row in enumerate(reader, start=2):
         if not any(str(item).strip() for item in row):
             continue
         event_id = cell(row, "event_id")
         if event_id in duplicated:
             skipped.append({"line": line, "event_id": event_id,
+                            "reason_code": "ambiguous_event_id",
                             "reason": "event_id is ambiguous in the event table"})
             continue
         event = events.get(event_id)
         if event is None:
-            skipped.append({"line": line, "event_id": event_id, "reason": "event_id not found"})
+            skipped.append({"line": line, "event_id": event_id,
+                            "reason_code": "event_id_not_found",
+                            "reason": "event_id not found"})
             continue
+        extra = {name: cell(row, name) if name in position else "" for name in extra_cols}
+        prov = manifest_prov_by_event.get(event_id, {})
+        frame_status = extra["frame_status"].strip() or str(prov.get("frame_status") or "").strip()
         try:
             ref_cds = cell(row, "reference_cds")
             alt_cds = cell(row, "altered_cds")
+            junction_nt_val = int(cell(row, "junction_nt") or "")
             peptides = junction_peptides(
                 ref_cds, alt_cds,
-                int(cell(row, "junction_nt") or ""),
+                junction_nt_val,
                 lengths=tuple(int(item) for item in lengths),
+                frame_status=frame_status,
             )
             protein = translate(alt_cds)
         except (ValueError, TypeError) as error:
-            skipped.append({"line": line, "event_id": event_id, "reason": str(error)})
+            skipped.append({"line": line, "event_id": event_id,
+                            "reason_code": "invalid_cds_or_junction",
+                            "reason": str(error)})
             continue
-        extra = {name: cell(row, name) if name in position else ""
-                 for name in ("orf_source", "frame_status", "premature_stop", "last_junction_nt")}
         premature_stop, nmd_risk = _nmd_flag(
-            alt_cds, extra["premature_stop"], extra["last_junction_nt"]
+            alt_cds, extra["premature_stop"] or str(prov.get("premature_stop") or ""),
+            extra["last_junction_nt"],
         )
+        ev_meta = _event_metadata(event, default_sample_groups=default_sample_groups)
+        transcript_id = extra["transcript_id"].strip() or str(prov.get("transcript_id") or "")
+        genome_build = extra["genome_build"].strip() or str(prov.get("genome_build") or manifest_genome_build)
+        gtf_version = extra["gtf_version"].strip() or str(prov.get("gtf_version") or manifest_gtf_version)
+        iso_ambig_raw = extra["isoform_ambiguity_count"].strip() or str(prov.get("isoform_ambiguity_count") or "")
+        try:
+            isoform_ambiguity_count: int | None = int(iso_ambig_raw) if iso_ambig_raw else 1
+        except ValueError:
+            isoform_ambiguity_count = 1
         for item in peptides:
             start = int(item["start_aa"]) - 1
             candidates.append({
-                **_event_metadata(event),
+                **ev_meta,
+                "source_table_type": extra["source_table_type"].strip() or str(prov.get("source_table_type") or "") or ev_meta["source_table_type"],
+                "ijc_sjc_summary": extra["ijc_sjc_summary"].strip() or str(prov.get("ijc_sjc_summary") or "") or ev_meta["ijc_sjc_summary"],
+                "sample_groups": extra["sample_groups"].strip() or ev_meta["sample_groups"],
+                "chromosome": extra["chromosome"].strip() or str(prov.get("chromosome") or "") or ev_meta["chromosome"],
+                "strand": extra["strand"].strip() or str(prov.get("strand") or "") or ev_meta["strand"],
+                "genomic_coordinates": extra["genomic_coordinates"].strip() or str(prov.get("genomic_coordinates") or "") or ev_meta["genomic_coordinates"],
+                "coordinate_system": extra["coordinate_system"].strip() or str(prov.get("coordinate_system") or "") or ev_meta["coordinate_system"],
+                "genome_build": genome_build,
+                "gtf_version": gtf_version,
+                "transcript_id": transcript_id,
                 "peptide": item["peptide"],
                 "length": item["length"],
                 # 8-11 是 1（I 类）、12-25 是 2（II 类）；写进表里，下游不必靠长度反推
                 "mhc_class": item.get("mhc_class", 1),
                 "start_aa": item["start_aa"],
+                "junction_nt": junction_nt_val,
                 "junction_aa": item["junction_aa"],
-                "orf_source": extra["orf_source"].strip() or "supplied_cds",
-                "frame_status": extra["frame_status"].strip(),
+                "crosses_novel_junction": bool(item.get("crosses_novel_junction", True)),
+                "origin_region": str(item.get("origin_region") or "junction_spanning"),
+                "orf_source": extra["orf_source"].strip() or str(prov.get("orf_source") or "") or "supplied_cds",
+                "frame_status": frame_status,
                 "premature_stop": premature_stop,
                 "nmd_risk": nmd_risk,
+                "isoform_ambiguity_count": isoform_ambiguity_count,
                 "class2_context": _context(protein, start, int(item["length"]), class2_window),
                 "altered_protein": protein,
             })
@@ -455,31 +571,13 @@ def _best(rows: Iterable[dict], key: str, *, maximize: bool = False) -> dict | N
 
 # 中文备注：肽预测：去重predictions（参数：predictions）
 def dedupe_predictions(predictions: Sequence[dict]) -> list[dict]:
-    """Keep one row per (peptide, allele, method), preferring the best score.
+    """Keep one row per (peptide, allele, mhc_class, overlap_group), preferring the best score.
 
-    IEDB returns every window of every submitted sequence, so a short peptide
-    can appear several times (different start offsets).  Binding rows keep the
-    lowest percentile rank; processing rows keep the highest total score.
+    先为每条预测标注 ``overlap_group``（同源底层模型家族，如 IEDB ``netmhcpan_el-4.1``
+    与远程/本地 ``netmhcpan``、或 ``MHCflurry`` 内部 BA/Processing/Presentation），
+    再按组去重，防止同源模型在后续聚合与综合排序中被重复叠加计分。
     """
-    best: dict[tuple[str, str, str], dict] = {}
-    for row in predictions:
-        key = (str(row.get("peptide", "")), str(row.get("allele", "")),
-               str(row.get("method", "")))
-        held = best.get(key)
-        if held is None:
-            best[key] = row
-            continue
-        if str(row.get("method", "")) == "processing":
-            new_value = row.get("total_score")
-            old_value = held.get("total_score")
-            if new_value is not None and (old_value is None or float(new_value) > float(old_value)):
-                best[key] = row
-            continue
-        new_rank = row.get("percentile_rank")
-        old_rank = held.get("percentile_rank")
-        if new_rank is not None and (old_rank is None or float(new_rank) < float(old_rank)):
-            best[key] = row
-    return list(best.values())
+    return dedupe_by_overlap_group(predictions)
 
 
 # 中文备注：肽预测：聚合aggregate（参数：candidates、predictions）
@@ -502,16 +600,33 @@ def aggregate(candidates: Sequence[dict], predictions: Sequence[dict]) -> list[d
         best_class2 = _best(class2, "percentile_rank")
         # A higher processing total score means a better-processed peptide.
         best_processing = _best(processing, "total_score", maximize=True)
-        ranked_by = best or best_class2
+        explicit_cls = candidate.get("mhc_class")
+        if explicit_cls in (2, "2", "II", "class2", "CLASS2"):
+            ranked_by = best_class2
+        elif explicit_cls in (1, "1", "I", "class1", "CLASS1"):
+            ranked_by = best
+        else:
+            ranked_by = best or best_class2
+        binding_group = (
+            str(ranked_by.get("overlap_group") or overlap_group_for(ranked_by.get("method"), ranked_by.get("source")))
+            if ranked_by else ""
+        )
+        proc_group = (
+            str(best_processing.get("overlap_group") or overlap_group_for(best_processing.get("method"), best_processing.get("source")))
+            if best_processing else ""
+        )
         merged = dict(candidate)
         merged.update({
             "best_allele": ranked_by["allele"] if ranked_by else "",
             "percentile_rank": ranked_by["percentile_rank"] if ranked_by else None,
             "mhc_method": ranked_by.get("method_label", "") if ranked_by else "",
+            "binding_overlap_group": binding_group,
             "mhc_class2_allele": best_class2["allele"] if best_class2 else "",
             "mhc_class2_percentile": best_class2["percentile_rank"] if best_class2 else None,
             "processing_total_score": best_processing.get("total_score") if best_processing else None,
             "processing_allele": best_processing["allele"] if best_processing else "",
+            "processing_method": best_processing.get("method", "") if best_processing else "",
+            "processing_overlap_group": proc_group,
         })
         rows.append(merged)
     return rows
@@ -541,10 +656,48 @@ def _class_number(row: dict) -> int:
     return 2 if length > 11 else 1
 
 
-def _attach_esm2_scores(rows: list[dict[str, object]]) -> int:
-    """批量调用 ESM-2 v4 + v5-beta 推理服务并将结果合入候选行，返回命中条数。"""
-    esm2_map = esm2_client.score_candidates(rows)
+def _attach_esm2_scores(
+    rows: list[dict[str, object]],
+    *,
+    errors: list[dict[str, object]] | None = None,
+) -> int:
+    """批量调用 ESM-2 v4 + v5-beta 推理服务并将结果合入候选行，返回命中条数。
+
+    对 ESM-2 不支持的等位基因明确标注 ``esm2_status="UNSUPPORTED_ALLELE"``，
+    绝不伪造或回填 ``0.0``；离线模式下记录 ``ERR_OFFLINE_BLOCKED`` 而不外发。
+    """
+    for row in rows:
+        hla = str(row.get("allele") or row.get("best_allele") or "").strip().upper()
+        if not hla:
+            row.setdefault("esm2_status", "NO_ALLELE")
+        elif hla not in esm2_client.SUPPORTED_HLAS:
+            row["esm2_status"] = "UNSUPPORTED_ALLELE"
+
+    if is_offline_mode():
+        if esm2_client.configured():
+            for row in rows:
+                if row.get("esm2_status") not in {"UNSUPPORTED_ALLELE", "NO_ALLELE"}:
+                    row["esm2_status"] = ERR_OFFLINE_BLOCKED
+            if errors is not None:
+                errors.append({
+                    "stage": "esm2",
+                    "error": f"{ERR_OFFLINE_BLOCKED}: EPITOPERANK_OFFLINE_MODE blocked remote ESM-2",
+                })
+        return 0
+
+    try:
+        esm2_map = esm2_client.score_candidates(rows)
+    except (OfflineModeError, InsecureTransportError) as exc:
+        if errors is not None:
+            errors.append({"stage": "esm2", "error": str(exc)[:300]})
+        for row in rows:
+            if row.get("esm2_status") not in {"UNSUPPORTED_ALLELE", "NO_ALLELE"}:
+                row["esm2_status"] = exc.code
+        return 0
+
     if not esm2_map:
+        for row in rows:
+            row.setdefault("esm2_status", "UNAVAILABLE")
         return 0
     matched = 0
     for row in rows:
@@ -552,8 +705,11 @@ def _attach_esm2_scores(rows: list[dict[str, object]]) -> int:
         hla = str(row.get("allele") or row.get("best_allele") or "").strip().upper()
         hit = esm2_map.get((pep, hla))
         if not hit:
+            if hla and hla in esm2_client.SUPPORTED_HLAS:
+                row.setdefault("esm2_status", "UNAVAILABLE")
             continue
         matched += 1
+        row["esm2_status"] = "SCORED"
         row["esm2_v4_score"] = hit.get("esm2_v4_score")
         if hit.get("bigmhc_im_score") is not None:
             row["bigmhc_im_score"] = hit.get("bigmhc_im_score")
@@ -573,6 +729,66 @@ def _attach_esm2_scores(rows: list[dict[str, object]]) -> int:
             row["esm2_fusion_score"] = fusion.get("fusion_score")
             row["esm2_fusion_tier"] = fusion.get("fusion_tier")
     return matched
+
+
+#: 云端预测器 -> 附加到候选行的字段名。只收"能补充证据、不改动现有 5 维打分"的工具。
+REMOTE_FIELD_MAP: dict[str, str] = {
+    "mhcflurry": "mhcflurry_score",
+    "netchop": "netchop_cleavage_score",
+    "netctlpan": "netctlpan_score",
+    "netmhcstabpan": "stability_hours_remote",
+    "mixmhcpred": "mixmhcpred_percentile",
+    "prime": "prime_score",
+    "deepimmuno": "deepimmuno_score",
+}
+#: 数值越低越好的远程预测器（如 %Rank 百分位），多等位基因聚合时取最小值。
+REMOTE_LOWER_IS_BETTER: frozenset[str] = frozenset({"mixmhcpred"})
+
+
+def apply_remote_predictors(
+    candidates: list[dict[str, object]],
+    options: "PeptideOptions",
+) -> dict[str, object]:
+    """把已配置的云端预测器结果附加到候选行。
+
+    只在 ``EPITOPERANK_REMOTE_*`` 配了端点时才动作；任一工具失败都只是这一列留空，
+    不影响主流程——与平台"缺证据写缺证据、不伪造分数"的一贯规则一致。
+    """
+    configured = remote_predictor.endpoints()
+    active = [tool for tool in REMOTE_FIELD_MAP if tool in configured]
+    summary: dict[str, object] = {
+        "configured": sorted(configured),
+        "applied": [],
+        "skipped": sorted(tool for tool in configured if tool not in REMOTE_FIELD_MAP),
+    }
+    if not active or not candidates:
+        return {"rows": candidates, "summary": summary}
+
+    peptides = [str(item.get("peptide") or "") for item in candidates]
+    for tool in active:
+        try:
+            records = remote_predictor.predict(tool, peptides, options.alleles, mhc_class=1)
+        except Exception as error:  # noqa: BLE001 - 云端失败不该阻断本地流程
+            summary["applied"].append({"tool": tool, "error": str(error)[:160]})
+            continue
+        if not records:
+            summary["applied"].append({"tool": tool, "scored": 0})
+            continue
+        lower_better = tool in REMOTE_LOWER_IS_BETTER
+        best: dict[str, float] = {}
+        for record in records:
+            peptide = str(record.get("peptide") or "")
+            score = record.get("score")
+            if not peptide or score is None:
+                continue
+            value = float(score)
+            if peptide not in best or (value < best[peptide] if lower_better else value > best[peptide]):
+                best[peptide] = value
+        field = REMOTE_FIELD_MAP[tool]
+        for item in candidates:
+            item[field] = best.get(str(item.get("peptide") or ""))
+        summary["applied"].append({"tool": tool, "field": field, "scored": len(best)})
+    return {"rows": candidates, "summary": summary}
 
 
 def annotate_properties(rows: Sequence[dict]) -> list[dict[str, object]]:
@@ -751,10 +967,41 @@ def run(*, output_dir: str | Path,
     else:
         candidates = [{**item, **{"self_hit": None, "self_hit_proteins": "",
                                   "self_hit_count": None,
-                                  "novelty_status": "not_evaluated"}} for item in candidates]
+                                  "novelty_status": "NOT_EVALUATED"}} for item in candidates]
         novelty["limitations"] = ["未提供正常蛋白 FASTA，未执行 self/novelty 过滤。"]
 
+    # 呈递层过滤：正常组织 HLA 配体组（immunopeptidome）。
+    # 与上游 GTEx 表达层合成"双重生物学过滤"——表达说明可能有，呈递说明确实有。
+    # 未提供参考表时状态为 no_reference，绝不默认放行，报告里必须写明未执行。
+    ligandome_result = filter_normal_ligandome(
+        [str(item["peptide"]) for item in candidates],
+        alleles=options.alleles,
+        paths=options.ligandome_tables,
+        mode=options.ligandome_mode,
+    )
+    candidates = [
+        {**item, **ligandome_result.annotate(str(item["peptide"]), str(item.get("allele", "")))}
+        for item in candidates
+    ]
+    normal_ligandome = ligandome_result.as_dict()
+
     candidates = annotate_properties(candidates)
+
+    # 云端预测器：受 predictor != "none" 与全局离线总闸 EPITOPERANK_OFFLINE_MODE 严格管控。
+    if options.predictor != "none" and not is_offline_mode():
+        remote_result = apply_remote_predictors(candidates, options)
+        candidates = remote_result["rows"]
+        remote_predictors = remote_result["summary"]
+    else:
+        configured_remote = sorted(remote_predictor.endpoints())
+        remote_predictors = {
+            "configured": configured_remote,
+            "applied": [],
+            "skipped": configured_remote,
+            "blocked_reason": (
+                ERR_OFFLINE_BLOCKED if is_offline_mode() else "predictor_none"
+            ),
+        }
 
     alleles = parse_panel(options.alleles, allow_mixed_classes=True) if options.alleles else []
     if alleles and options.predictor != "none":
@@ -775,6 +1022,7 @@ def run(*, output_dir: str | Path,
             )
     prediction_result: dict[str, object] = {"predictions": [], "errors": [],
                                             "methods": {}, "calls": []}
+    # 中文维护说明：处理 _iedb_progress；输入参数：done、total、msg；具体约束见函数体及原有文档。
     def _iedb_progress(done: int, total: int, msg: str) -> None:
         if progress_cb is not None:
             progress_cb("iedb", done, total, msg)
@@ -784,23 +1032,43 @@ def run(*, output_dir: str | Path,
             progress_cb("iedb", 0, max(1, len(alleles)), f"正在请求 HLA 结合与加工预测（{len(candidates)} 条候选肽 × {len(alleles)} 个 HLA）…")
         if options.predictor == "local":
             prediction_result = _run_local(candidates, alleles)
-        elif options.predictor == "auto":
+        elif options.predictor in {"auto_local", "auto"}:
             prediction_result = _run_local(candidates, alleles)
             if not prediction_result["predictions"]:
-                prediction_result = (_run_iedb(candidates, alleles, options, progress_cb=_iedb_progress) if client is None
-                                     else _run_iedb_with(client, candidates, alleles, options))
+                if is_offline_mode() and client is None:
+                    prediction_result["errors"].append({
+                        "stage": "iedb",
+                        "error": f"{ERR_OFFLINE_BLOCKED}: 本地 MHCflurry 不可用且已开启 EPITOPERANK_OFFLINE_MODE，已阻断回退 IEDB",
+                    })
+                else:
+                    prediction_result = (_run_iedb(candidates, alleles, options, progress_cb=_iedb_progress) if client is None
+                                         else _run_iedb_with(client, candidates, alleles, options))
         else:
             prediction_result = (_run_iedb(candidates, alleles, options, progress_cb=_iedb_progress) if client is None
                                  else _run_iedb_with(client, candidates, alleles, options))
     predictions = dedupe_predictions(prediction_result["predictions"])
 
     aggregated = aggregate(candidates, predictions)
+    # same_allele 模式下需要在聚合获得每条候选肽的最优 HLA 后再逐行注释，
+    # 避免预测前缺少 allele 字段导致全部落入 indeterminate。
+    if options.ligandome_mode == "same_allele" and ligandome_result.loaded:
+        aggregated = [
+            {**row, **ligandome_result.annotate(str(row["peptide"]), str(row.get("allele") or ""))}
+            for row in aggregated
+        ]
     esm2_scored_count = 0
     if options.predictor != "none":
         if progress_cb is not None:
             progress_cb("ranking", 0, 1, "正在执行 ESM-2 免疫原性评分与综合排序…")
-        esm2_scored_count = _attach_esm2_scores(aggregated)
-    ranked = rank_rows(aggregated, weights=DEFAULT_WEIGHTS)
+        esm2_scored_count = _attach_esm2_scores(aggregated, errors=prediction_result["errors"])
+    # MHC-I 与 MHC-II 分轨独立评分排序，杜绝跨类混排比较
+    ranked_by_class = rank_by_mhc_class(aggregated, weights=DEFAULT_WEIGHTS)
+    ranked: list[dict[str, object]] = []
+    for cls in (1, 2):
+        for item in ranked_by_class[cls]:
+            ranked.append(item)
+    for global_rank, item in enumerate(ranked, start=1):
+        item["rank"] = global_rank
     binding_counts = {"strong_count": 0, "weak_count": 0, "not_binding_count": 0, "unknown_count": 0, "total": len(ranked)}
     for row in ranked:
         tier, _ = classify_binding_rank(row.get("percentile_rank"))
@@ -838,6 +1106,8 @@ def run(*, output_dir: str | Path,
         "skipped": skipped[:200],
         "skipped_count": len(skipped),
         "novelty": {key: value for key, value in novelty.items() if key != "peptides"},
+        "normal_ligandome": normal_ligandome,
+        "remote_predictors": remote_predictors,
         "binding_tiers": binding_counts,
         "prediction_summary": {
             "method_labels": sorted({row.get("method_label", "") for row in predictions
@@ -862,9 +1132,18 @@ def run(*, output_dir: str | Path,
     except Exception:  # noqa: BLE001 - reference bundle is optional
         manifest["references"] = None
 
-    _write_tsv(target / "splice_peptides.tsv", candidates, PEPTIDE_FIELDS)
+    remote_fields = [
+        field
+        for field in REMOTE_FIELD_MAP.values()
+        if any(item.get(field) is not None for item in candidates)
+    ]
+    _write_tsv(target / "splice_peptides.tsv", candidates, [*PEPTIDE_FIELDS, *remote_fields])
     _write_tsv(target / "mhc_predictions.tsv", _prediction_rows(predictions), PREDICTION_FIELDS)
-    _write_tsv(target / "ranked_candidates.tsv", ranked, RANKED_FIELDS)
+    _write_tsv(target / "ranked_candidates.tsv", ranked, [*RANKED_FIELDS, *remote_fields])
+    if ranked_by_class[1]:
+        _write_tsv(target / "ranked_candidates_class1.tsv", ranked_by_class[1], [*RANKED_FIELDS, *remote_fields])
+    if ranked_by_class[2]:
+        _write_tsv(target / "ranked_candidates_class2.tsv", ranked_by_class[2], [*RANKED_FIELDS, *remote_fields])
     if epitopes:
         _write_tsv(target / "epitope_matches.tsv", epitopes,
                    ["candidate_peptide", "mhc_class", "mhc_restriction",
@@ -894,6 +1173,10 @@ def run(*, output_dir: str | Path,
         "prediction_count": len(predictions),
         "ranked_count": len(ranked),
         "ranked_rows": ranked_preview,
+        "ranked_by_class": {
+            "1": len(ranked_by_class[1]),
+            "2": len(ranked_by_class[2]),
+        },
         "epitope_matches": epitopes[:50],
         "binding_tiers": binding_counts,
         "tiers": tiers,
@@ -901,8 +1184,7 @@ def run(*, output_dir: str | Path,
         "files": [path.name for path in sorted(target.iterdir()) if path.is_file()],
         "manifest": manifest,
     }
-
-
+# 中文维护说明：加载 load_saved_result；输入参数：output_dir；具体约束见函数体及原有文档。
 def load_saved_result(output_dir: str | Path) -> dict[str, object] | None:
     """Reload a previously saved ``peptide_results`` directory for UI restore."""
     target = Path(output_dir)
@@ -914,7 +1196,7 @@ def load_saved_result(output_dir: str | Path) -> dict[str, object] | None:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-
+    # 中文维护说明：处理 _bool_opt；输入参数：raw；具体约束见函数体及原有文档。
     def _bool_opt(raw: str) -> bool | None:
         v = (raw or "").strip().lower()
         if v in {"yes", "true", "1"}:
@@ -922,7 +1204,7 @@ def load_saved_result(output_dir: str | Path) -> dict[str, object] | None:
         if v in {"no", "false", "0"}:
             return False
         return None
-
+    # 中文维护说明：处理 _num_opt；输入参数：raw；具体约束见函数体及原有文档。
     def _num_opt(raw: str) -> float | int | None:
         v = (raw or "").strip()
         if not v:
@@ -1031,7 +1313,7 @@ def _run_iedb_with(client: IedbClient, candidates: Sequence[dict],
 
 
 def predict_peptides(peptides: Sequence[str], alleles: Sequence[str], *,
-                     mhc_class: str = "class1", predictor: str = "iedb",
+                     mhc_class: str = "class1", predictor: str = "auto_local",
                      processing: bool | None = None) -> dict[str, object]:
     """Predict a bare peptide list without writing files (API convenience).
 
@@ -1066,14 +1348,34 @@ def predict_peptides(peptides: Sequence[str], alleles: Sequence[str], *,
                 "或在本机执行 pip install mhcflurry 后重试。"
             )
         result = _run_local(candidates, parsed)
-    elif predictor == "auto":
+    elif predictor in {"auto_local", "auto"}:
         from . import local_models
 
-        # auto 按界面文案执行：本地模型可用且只做 I 类时优先离线，失败再回退 IEDB。
+        # auto_local / auto：本地模型可用且只做 I 类时优先离线，失败再回退 IEDB（受离线总闸管控）。
         if options.mhc_class == "class1" and local_models.available():
             local_result = _run_local(candidates, parsed)
-            result = (local_result if not local_result["errors"]
-                      else _run_iedb(candidates, parsed, options, class2_length="asis"))
+            if not local_result["errors"]:
+                result = local_result
+            elif is_offline_mode():
+                result = {
+                    **local_result,
+                    "errors": list(local_result["errors"]) + [{
+                        "stage": "iedb",
+                        "error": f"{ERR_OFFLINE_BLOCKED}: EPITOPERANK_OFFLINE_MODE blocked IEDB fallback",
+                    }],
+                }
+            else:
+                result = _run_iedb(candidates, parsed, options, class2_length="asis")
+        elif is_offline_mode():
+            result = {
+                "predictions": [],
+                "errors": [{
+                    "stage": "iedb",
+                    "error": f"{ERR_OFFLINE_BLOCKED}: 本地 MHCflurry 不可用且已开启 EPITOPERANK_OFFLINE_MODE",
+                }],
+                "methods": {},
+                "calls": [],
+            }
         else:
             result = _run_iedb(candidates, parsed, options, class2_length="asis")
     else:

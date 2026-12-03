@@ -1,0 +1,2 @@
+ID	GeneID	geneSymbol	chr	strand	riExonStart_0Base	riExonEnd	upstreamES	upstreamEE	downstreamES	downstreamEE	IJC_SAMPLE_1	SJC_SAMPLE_1	IJC_SAMPLE_2	SJC_SAMPLE_2	IncFormLen	SkipFormLen	PValue	FDR	IncLevel1	IncLevel2	IncLevelDifference
+2	ENSG00000900002	GENE_RI_NEG	chr1	-	382	481	382	418	445	481	40,42	10,11	5,6	50,55	127	100	1e-5	0.002	0.78,0.77	0.09,0.10	0.68

@@ -51,14 +51,24 @@ EpitopeRank项目汇报/
 *.pptx
 create_ppt.py
 
-# Local data corpora / working dirs (never imported by the app)
+# Local data corpora / working dirs / clinical results (never baked into image)
 public_datasets/
 pdf_ppt_work/
 converted/
 out/
+results/
+brca_30pairs_results/
+releases/
+benchmarks/
+*.zip
 _archive/
 .backup-before-update/
 .opt/
 .state/
 .workbuddy/
 env.bak-*
+
+# 历史运行数据与清理后生成物
+history/coverage/
+history/**/__pycache__/
+history/

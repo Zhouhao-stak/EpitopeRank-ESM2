@@ -14,7 +14,7 @@
 
 #### 目录结构创建
 ```
-tests/
+history/tests/
 ├── __init__.py                    # 测试包初始化
 ├── conftest.py                    # Pytest 全局配置和 fixtures
 ├── unit/                          # 单元测试（65 个测试）
@@ -147,7 +147,7 @@ tests/
 ### 2.1 测试执行统计
 
 ```bash
-$ pytest tests/unit tests/integration -v --tb=no
+$ pytest history/tests/unit history/tests/integration -v --tb=no
 ======================== 83 passed in 8.41s ========================
 ```
 
@@ -188,7 +188,7 @@ TOTAL                                    7049   5116    27%
 ### 3.1 BIOGAIP_COMPARISON.md 中指出的问题
 
 #### 问题 1: "未见独立测试目录"
-✅ **已解决**: 创建完整的 `tests/` 目录结构，包含 unit/integration/e2e/fixtures 子目录
+✅ **已解决**: 创建完整的 `history/tests/` 目录结构，包含 unit/integration/e2e/fixtures 子目录
 
 #### 问题 2: "README 声称 144 个测试但实际未找到"
 ✅ **已解决**: 
@@ -303,18 +303,18 @@ TOTAL                                    7049   5116    27%
 
 | 文件 | 行数 | 用途 |
 |------|------|------|
-| `tests/__init__.py` | 1 | 测试包标识 |
-| `tests/conftest.py` | 35 | Pytest 配置和 fixtures |
-| `tests/unit/test_schema.py` | 150 | Schema 测试 |
-| `tests/unit/test_statistics.py` | 140 | Statistics 测试 |
-| `tests/unit/test_config.py` | 120 | Config 测试 |
-| `tests/unit/test_splicing_parsers.py` | 110 | Parser 测试 |
-| `tests/integration/test_api.py` | 130 | API 测试（18 项） |
-| `tests/unit/test_observability.py` | 30 | 日志与脱敏测试 |
-| `tests/unit/test_data_layer.py` | 150 | 数据加载、验证与过滤测试 |
-| `tests/unit/test_agent_core.py` | - | Agent 状态、画像与反思测试 |
-| `tests/unit/test_llm_fallback.py` | - | 离线模型客户端测试 |
-| `tests/fixtures/*.txt` | 3×10 | 测试数据 |
+| `history/tests/__init__.py` | 1 | 测试包标识 |
+| `history/tests/conftest.py` | 35 | Pytest 配置和 fixtures |
+| `history/tests/unit/test_schema.py` | 150 | Schema 测试 |
+| `history/tests/unit/test_statistics.py` | 140 | Statistics 测试 |
+| `history/tests/unit/test_config.py` | 120 | Config 测试 |
+| `history/tests/unit/test_splicing_parsers.py` | 110 | Parser 测试 |
+| `history/tests/integration/test_api.py` | 130 | API 测试（18 项） |
+| `history/tests/unit/test_observability.py` | 30 | 日志与脱敏测试 |
+| `history/tests/unit/test_data_layer.py` | 150 | 数据加载、验证与过滤测试 |
+| `history/tests/unit/test_agent_core.py` | - | Agent 状态、画像与反思测试 |
+| `history/tests/unit/test_llm_fallback.py` | - | 离线模型客户端测试 |
+| `history/tests/fixtures/*.txt` | 3×10 | 测试数据 |
 | `pytest.ini` | 15 | Pytest 配置 |
 | `requirements-dev.txt` | 15 | 开发依赖 |
 | `.github/workflows/test.yml` | 60 | CI 配置 |

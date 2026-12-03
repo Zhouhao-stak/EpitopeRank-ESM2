@@ -85,3 +85,9 @@ docs/EpitopeRank_模型训练与工程简历全细节总结.md
 docs/EpitopeRank_模型训练与工程简历全细节总结.html
 配置大模型.env.example
 *.env.local
+
+# 历史运行数据与清理后生成物
+history/coverage/
+history/**/__pycache__/
+history/brca_30pairs_results/ref_cache/
+/packaging/build-env/

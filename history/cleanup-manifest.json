@@ -1,0 +1,104 @@
+[
+  {
+    "path": "tests",
+    "action": "archive",
+    "bytes": 2534271,
+    "files": 135
+  },
+  {
+    "path": "benchmarks",
+    "action": "archive",
+    "bytes": 1175495,
+    "files": 115
+  },
+  {
+    "path": "brca_30pairs_results",
+    "action": "archive",
+    "bytes": 57825134,
+    "files": 27
+  },
+  {
+    "path": "docs/assessment",
+    "action": "archive",
+    "bytes": 63559,
+    "files": 2
+  },
+  {
+    "path": "out/brca_analysis",
+    "action": "archive",
+    "bytes": 1543988,
+    "files": 6
+  },
+  {
+    "path": "htmlcov",
+    "action": "delete_generated",
+    "bytes": 15262644,
+    "files": 123
+  },
+  {
+    "path": "__pycache__",
+    "action": "delete_generated",
+    "bytes": 56654,
+    "files": 2
+  },
+  {
+    "path": ".coverage",
+    "action": "delete_generated",
+    "bytes": 69632,
+    "files": 1
+  },
+  {
+    "path": "packaging/build-temp",
+    "action": "delete_generated",
+    "bytes": 172728157,
+    "files": 17
+  },
+  {
+    "path": "packaging/build-temp-onedir",
+    "action": "delete_generated",
+    "bytes": 115025110,
+    "files": 19
+  },
+  {
+    "path": "dist/EpitopeRank-Desktop-ESM2-fixed.exe",
+    "action": "delete_generated",
+    "bytes": 91091839,
+    "files": 1
+  },
+  {
+    "path": "dist/EpitopeRank-Desktop-ESM2.exe",
+    "action": "delete_generated",
+    "bytes": 119835001,
+    "files": 1
+  },
+  {
+    "path": "releases",
+    "action": "delete_generated",
+    "bytes": 106201000,
+    "files": 2
+  },
+  {
+    "path": "out/desktop-fixed",
+    "action": "delete_generated",
+    "bytes": 188625456,
+    "files": 1298
+  },
+  {
+    "path": "out/desktop-single-fixed",
+    "action": "delete_generated",
+    "bytes": 91102747,
+    "files": 3
+  },
+  {
+    "path": ".venv",
+    "action": "delete_broken_generated_environment",
+    "bytes": 1084089253,
+    "files": 34623
+  },
+  {
+    "path": "packaging/build-env",
+    "action": "delete_broken_generated_environment",
+    "bytes": 422852267,
+    "files": 21375
+  }
+]

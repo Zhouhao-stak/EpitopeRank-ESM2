@@ -22,8 +22,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 LAB_ROOT = Path(__file__).resolve().parent.parent
-
-
+# 中文维护说明：加载 _load_v3_builder；输入参数：无显式参数；具体约束见函数体及原有文档。
 def _load_v3_builder():
     here = Path(__file__).resolve().parent
     for cand in (here / "01_build_hla_dataset.py", LAB_ROOT / "stage3_hla" / "01_build_hla_dataset.py"):
@@ -128,8 +127,6 @@ def build_hla_mismatch_negatives(
         }
     print(f"  已生成 HLA 错配负样本：{len(results)} 条")
     return list(results.values())
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description="构建 v4 扩容版 HLA-I 5 折数据集")
     parser.add_argument("--output", type=Path, default=Path("data/dataset_v4_hla_5fold.csv"))

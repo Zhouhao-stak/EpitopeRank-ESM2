@@ -126,7 +126,7 @@ rMATS JC 五類剪接事件 + 樣本中繼資料 / 臨床肽段表
 
 ## 五、10 篇真實頂刊 SOTA 同台對比與嚴格零洩漏審計
 
-所有資料集均直接自 IEDB Query API 按真實 PubMed ID 拉取（零合成資料），原始資料與逐條預測表完整開源於 [`benchmarks/datasets/`](benchmarks/datasets/) 與 [`benchmarks/results/`](benchmarks/results/)。
+所有資料集均直接自 IEDB Query API 按真實 PubMed ID 拉取（零合成資料），原始資料與逐條預測表完整開源於 [`history/benchmarks/datasets/`](history/benchmarks/datasets/) 與 [`history/benchmarks/results/`](history/benchmarks/results/)。
 
 ### 5.1 10 篇真實發表論文全量 SOTA 同台對比（`N = 2,136`，含 3 篇剪接新抗原頂刊）
 
@@ -159,7 +159,7 @@ rMATS JC 五類剪接事件 + 樣本中繼資料 / 臨床肽段表
 
 ## 六、20 篇權威文獻廣度基準驗證（`N=3,260`）
 
-詳見 [`benchmarks/results/bench20_summary.json`](benchmarks/results/bench20_summary.json)：
+詳見 [`history/benchmarks/results/bench20_summary.json`](history/benchmarks/results/bench20_summary.json)：
 - **10 篇二分類基準佇列（`N=2,595`）**：樣本加權 AUROC **`0.7257`**。
 - **8 篇臨床疫苗與病毒真陽性佇列（`N=592`）**：平均 Recall@0.5 達 **`91.1%`**（Zhang SQ *Nat Biotech* `97.3%`、Ott NeoVax `90.9%`、Sahin BioNTech `85.7%`、登革熱 *PNAS* `92.0%`、新冠康復者 *BiB* 2021 `82.9%` vs DeepImmuno `30.5%`）。
 
@@ -169,8 +169,8 @@ rMATS JC 五類剪接事件 + 樣本中繼資料 / 臨床肽段表
 
 | 資產檔案 | 內容說明 |
 |---|---|
-| [`benchmarks/BENCHMARK_REPORT.md`](benchmarks/BENCHMARK_REPORT.md) | 10 篇真實頂刊基準評測 Markdown 報告 |
-| [`benchmarks/EpitopeRank_ESM2_Benchmark_Report.html`](benchmarks/EpitopeRank_ESM2_Benchmark_Report.html) | 10 篇頂刊 + 雙引擎合作 + 零洩漏審計互動式 HTML 報告 |
+| [`history/benchmarks/BENCHMARK_REPORT.md`](history/benchmarks/BENCHMARK_REPORT.md) | 10 篇真實頂刊基準評測 Markdown 報告 |
+| [`history/benchmarks/EpitopeRank_ESM2_Benchmark_Report.html`](history/benchmarks/EpitopeRank_ESM2_Benchmark_Report.html) | 10 篇頂刊 + 雙引擎合作 + 零洩漏審計互動式 HTML 報告 |
 | [`docs/reports/ESM2_LoRA_20篇权威论文基准检验报告.html`](docs/reports/ESM2_LoRA_20篇权威论文基准检验报告.html) | 20 篇權威文獻（`N=3,260`）盲測完整互動式 HTML 報告 |
 | [`docs/reports/ESM2_LoRA_四代迭代实验报告.html`](docs/reports/ESM2_LoRA_四代迭代实验报告.html) | v1 → v4 四代迭代消融實驗與超參數演進報告 |
 | [`docs/reports/ESM2_LoRA_v4_六大真实论文基准评测报告.html`](docs/reports/ESM2_LoRA_v4_六大真实论文基准评测报告.html) | v4 六大經典佇列基準詳細評測報告 |

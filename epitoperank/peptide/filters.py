@@ -65,7 +65,7 @@ class SelfFilterResult:
             "self_hit": bool(matched),
             "self_hit_proteins": ";".join(matched),
             "self_hit_count": len(matched),
-            "novelty_status": "not_in_supplied_proteome" if not matched else "present_in_supplied_proteome",
+            "novelty_status": "NOT_DETECTED_IN_REF" if not matched else "SELF_HIT",
         }
 
     def as_dict(self) -> dict[str, object]:

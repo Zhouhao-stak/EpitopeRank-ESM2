@@ -1,0 +1,219 @@
+{
+  "G01": {
+    "id": "G01",
+    "name": "SE (+ strand) 跨新连接 9-mer 精确生成",
+    "event_type": "SE",
+    "strand": "+",
+    "event_id": "SE:1",
+    "rmats_dir": "fixtures/rmats_g01_se",
+    "expected_junction_nt": 36,
+    "expected_9mers": [
+      "ACCCCGGGF",
+      "CCCCGGGFF",
+      "CCCGGGFFF",
+      "CCGGGFFFF",
+      "CGGGFFFFF",
+      "GGGFFFFFH",
+      "GGFFFFFHH",
+      "GFFFFFHHH"
+    ]
+  },
+  "G02": {
+    "id": "G02",
+    "name": "RI (- strand) 跨新连接 9-mer 精确生成",
+    "event_type": "RI",
+    "strand": "-",
+    "event_id": "RI:2",
+    "rmats_dir": "fixtures/rmats_g02_ri",
+    "expected_junction_nt": 36,
+    "expected_9mers": [
+      "LNNNNPPPQ",
+      "NNNNPPPQQ",
+      "NNNPPPQQQ",
+      "NNPPPQQQQ",
+      "NPPPQQQQQ",
+      "PPPQQQQQR",
+      "PPQQQQQRR",
+      "PQQQQQRRR"
+    ]
+  },
+  "G03": {
+    "id": "G03",
+    "name": "A5SS (+ strand) 跨新连接 9-mer 精确生成",
+    "event_type": "A5SS",
+    "strand": "+",
+    "event_id": "A5SS:3",
+    "rmats_dir": "fixtures/rmats_g03_a5ss",
+    "expected_junction_nt": 36,
+    "expected_9mers": [
+      "WYYYYCCCI",
+      "YYYYCCCII",
+      "YYYCCCIII",
+      "YYCCCIIII",
+      "YCCCIIIII",
+      "CCCIIIIIM",
+      "CCIIIIIMM",
+      "CIIIIIMMM"
+    ]
+  },
+  "G04": {
+    "id": "G04",
+    "name": "A3SS (- strand) 跨新连接 9-mer 精确生成",
+    "event_type": "A3SS",
+    "strand": "-",
+    "event_id": "A3SS:4",
+    "rmats_dir": "fixtures/rmats_g04_a3ss",
+    "expected_junction_nt": 36,
+    "expected_9mers": [
+      "PQQQQRRRT",
+      "QQQQRRRTT",
+      "QQQRRRTTT",
+      "QQRRRTTTT",
+      "QRRRTTTTT",
+      "RRRTTTTTV",
+      "RRTTTTTVV",
+      "RTTTTTVVV"
+    ]
+  },
+  "G05": {
+    "id": "G05",
+    "name": "MXE (+ strand) 跨新连接 9-mer 精确生成",
+    "event_type": "MXE",
+    "strand": "+",
+    "event_id": "MXE:5",
+    "rmats_dir": "fixtures/rmats_g05_mxe",
+    "expected_junction_nt": 36,
+    "expected_9mers": [
+      "GHHHHHIIY",
+      "HHHHHIIYY",
+      "HHHHIIYYY",
+      "HHHIIYYYY",
+      "HHIIYYYYY",
+      "HIIYYYYYW",
+      "IIYYYYYWW",
+      "IYYYYYWWW"
+    ]
+  },
+  "G06": {
+    "id": "G06",
+    "name": "移码事件连接点下游非跨点新肽 (frameshift_downstream) 检出",
+    "event_type": "SE",
+    "strand": "+",
+    "event_id": "SE:6",
+    "rmats_dir": "fixtures/rmats_g06_fs",
+    "reference_cds": "ATGTGCTGCTGCTGCGACGACGACGACGACGAAGAATTCTTCTTCTTCTTCGGTGGTGGTGGTGGTGGCTGGTCCGCGTCTGGCTGGTCCGCGTCTGGCTGGTCCGCGTCTGGCTGGTCCGCGTCTGGCTGGTCCGCGTCC",
+    "altered_cds": "ATGTGCTGCTGCTGCGACGACGACGACGACGAAGAAGCTGGTCCGCGTCTGGCTGGTCCGCGTCTGGCTGGTCCGCGTCTGGCTGGTCCGCGTCTGGCTGGTCCGCGT",
+    "junction_nt": 36,
+    "expected_junction_9mers": [
+      "CDDDDDEEA",
+      "DDDDDEEAG",
+      "DDDDEEAGP",
+      "DDDEEAGPR",
+      "DDEEAGPRL",
+      "DEEAGPRLA",
+      "EEAGPRLAG",
+      "EAGPRLAGP"
+    ],
+    "expected_downstream_9mers": [
+      "GPRLAGPRL",
+      "PRLAGPRLA",
+      "RLAGPRLAG",
+      "LAGPRLAGP",
+      "AGPRLAGPR",
+      "GPRLAGPRL",
+      "PRLAGPRLA",
+      "RLAGPRLAG",
+      "LAGPRLAGP",
+      "AGPRLAGPR",
+      "GPRLAGPRL",
+      "PRLAGPRLA",
+      "RLAGPRLAG",
+      "LAGPRLAGP",
+      "AGPRLAGPR"
+    ]
+  },
+  "G07": {
+    "id": "G07",
+    "name": "提前终止密码子 (PTC / NMD) 截断准确性",
+    "event_id": "SE:7",
+    "reference_cds": "ATGGCTGCTGCTGCTTGCTGCTGCTGCGGTGGTGGTGACGACGACGACGACGAAGAAGAAGAAGAATTCTTCTTCTTCTTCCACCACCACCACCACAAGAAGAAGAAGAAGAAGAAGAAGAAGAAGAAGAAGAAGAAGAAG",
+    "altered_cds": "ATGGCTGCTGCTGCTTGCTGCTGCTGCGGTGGTGGTTACTACTACTACTAATGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGGTGG",
+    "junction_nt": 36,
+    "last_junction_nt": 115,
+    "expected_protein": "MAAAACCCCGGGYYYY",
+    "expected_9mers": [
+      "ACCCCGGGY",
+      "CCCCGGGYY",
+      "CCCGGGYYY",
+      "CCGGGYYYY"
+    ],
+    "forbidden_readthrough_motif": "WWWW"
+  },
+  "G08": {
+    "id": "G08",
+    "name": "同基因多编码转录本异构体歧义标注",
+    "event_type": "SE",
+    "event_id": "SE:8",
+    "rmats_dir": "fixtures/rmats_g08_multi_tx",
+    "candidate_transcripts": [
+      "ENST00000900008.1",
+      "ENST00000900008.2"
+    ]
+  },
+  "G09": {
+    "id": "G09",
+    "name": "HLA-I 3/4-field 标准化与 HLA-II 双轨隔离",
+    "hla_inputs_4field": [
+      "HLA-A*02:01:01:01",
+      "HLA-A*02:01:01"
+    ],
+    "expected_normalized": "HLA-A*02:01",
+    "hla_class2": [
+      "HLA-DRB1*01:01",
+      "HLA-DPA1*01:03/DPB1*04:01"
+    ]
+  },
+  "G10": {
+    "id": "G10",
+    "name": "同源预测器 (IEDB netmhcpan_el-4.1 vs netmhcpan) 防重复计分",
+    "peptide": "ACCCCGGGF",
+    "allele": "HLA-A*02:01",
+    "methods": [
+      "netmhcpan_el-4.1",
+      "netmhcpan"
+    ]
+  },
+  "G11": {
+    "id": "G11",
+    "name": "ESM-2 不支持的 HLA-C/HLA-II 返回显式不支持状态（非 0.0）",
+    "peptide": "ACCCCGGGF",
+    "unsupported_alleles": [
+      "HLA-C*07:02",
+      "HLA-DRB1*01:01"
+    ]
+  },
+  "G12": {
+    "id": "G12",
+    "name": "参考蛋白组精确命中 (SELF_HIT) vs 未命中 (NOT_DETECTED_IN_REF)",
+    "ref_proteome": "fixtures/ref_proteome.fa",
+    "self_peptide": "ACCCCGGGF",
+    "novel_peptide": "MWWWQYYYY"
+  },
+  "G13": {
+    "id": "G13",
+    "name": "离线总闸 EPITOPERANK_OFFLINE_MODE=true 阻断 IEDB/Ensembl/远程预测器",
+    "env_var": "EPITOPERANK_OFFLINE_MODE"
+  },
+  "G14": {
+    "id": "G14",
+    "name": "predictor='none' 时禁止绕过触发 remote_predictor",
+    "peptide": "ACCCCGGGF",
+    "allele": "HLA-A*02:01"
+  },
+  "G15": {
+    "id": "G15",
+    "name": "故意失败负向门禁 (start > end 非法坐标 + 非法 HLA-Z*99:99 + 评测器自检)",
+    "rmats_dir": "fixtures/rmats_g15_invalid",
+    "invalid_hla": "HLA-Z*99:99"
+  }
+}

@@ -53,7 +53,7 @@ jobs:
 
       - name: Run test suite with coverage
         run: |
-          pytest tests/unit tests/integration tests/e2e -v \
+          pytest history/tests -v \
             --cov=epitoperank --cov-report=xml --cov-report=term-missing \
             --cov-fail-under=55
 
@@ -86,7 +86,7 @@ jobs:
       # 当前全仓 0 命中，因此它是可靠的回归护栏，不再是永远绿的装饰。
       - name: "Flake8 (blocking - real errors only)"
         run: |
-          flake8 epitoperank/ tests/ --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 epitoperank/ history/tests/ --count --select=E9,F63,F7,F82 --show-source --statistics
 
       # 以下两项当前尚不达标（black 约 130 个文件待格式化、mypy 未收敛），
       # 因此显式标记为 advisory：失败不阻断合并，但报错会完整出现在日志里，
@@ -94,7 +94,7 @@ jobs:
       - name: Black formatting (advisory)
         continue-on-error: true
         run: |
-          black --check --diff epitoperank/ tests/
+          black --check --diff epitoperank/ history/tests/
 
       - name: MyPy type checking (advisory)
         continue-on-error: true

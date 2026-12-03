@@ -283,6 +283,16 @@ class LLMEnhancer:
             return None
         if not self.enabled:
             return None
+        from epitoperank.peptide.compliance import ERR_OFFLINE_BLOCKED, is_local_url, is_offline_mode
+        base_url = str(getattr(getattr(self.settings, "llm", None), "base_url", "") or "").strip()
+        if is_offline_mode() and not is_local_url(base_url):
+            self.errors.append(
+                {
+                    "feature": feature or "generic",
+                    "error": f"{ERR_OFFLINE_BLOCKED}: EPITOPERANK_OFFLINE_MODE blocked external LLM ({base_url})",
+                }
+            )
+            return None
         if not self._budget_left():
             self._note("skip", feature or "generic", "call budget exhausted")
             return None

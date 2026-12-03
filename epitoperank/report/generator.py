@@ -228,22 +228,23 @@ class ReportGenerator:
 <meta charset="utf-8"/>
 <title>EpitopeRank Analysis Report</title>
 <style>
- body {{ font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", Arial, sans-serif; color: #1a1a1a; max-width: 960px; margin: 2rem auto; padding: 0 1.2rem; line-height: 1.55; }}
- h1 {{ border-bottom: 3px solid #0072B2; padding-bottom: .4rem; }}
- h2 {{ color: #005485; margin-top: 2.2rem; }}
+ body {{ font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", Arial, sans-serif; color: #1f2d33; background: #fafbfb; max-width: 960px; margin: 2rem auto; padding: 0 1.2rem; line-height: 1.6; }}
+ h1 {{ border-bottom: 2px solid #145c54; padding-bottom: .4rem; }}
+ h2 {{ color: #145c54; margin-top: 2.2rem; }}
  table {{ border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92rem; }}
- th, td {{ border: 1px solid #d8d8d8; padding: .4rem .6rem; text-align: left; }}
- th {{ background: #eef5fa; }}
+ th, td {{ border: 1px solid #e4e8ea; padding: .42rem .62rem; text-align: left; }}
+ th {{ background: #f5f7f8; color: #145c54; font-weight: 600; }}
+ tr:nth-child(even) td {{ background: #fafbfb; }}
  figure {{ margin: 1.6rem 0; text-align: center; }}
- figure img {{ max-width: 100%; border: 1px solid #e2e2e2; }}
- figcaption {{ font-size: .88rem; color: #444; text-align: left; margin-top: .4rem; }}
- .meta {{ color: #555; font-size: .9rem; }}
- .callout {{ background: #fdf6ec; border-left: 4px solid #D55E00; padding: .8rem 1rem; }}
- code {{ background: #f4f4f4; padding: .1rem .3rem; }}
- .ai-lead {{ font-size: 1.05rem; font-weight: 600; color: #005485; }}
+ figure img {{ max-width: 100%; border: 1px solid #e4e8ea; border-radius: 10px; }}
+ figcaption {{ font-size: .88rem; color: #55656f; text-align: left; margin-top: .4rem; }}
+ .meta {{ color: #66737a; font-size: .9rem; }}
+ .callout {{ background: #f8f2e7; border-left: 3px solid #8c6220; padding: .8rem 1rem; border-radius: 8px; }}
+ code {{ background: #f1f4f5; padding: .1rem .3rem; border-radius: 5px; }}
+ .ai-lead {{ font-size: 1.05rem; font-weight: 600; color: #145c54; }}
  .ai-highlights li {{ margin-bottom: .3rem; }}
- table.ai-table th {{ background: #eef7ee; }}
- .ai-note {{ background: #f4f8fc; border-left: 4px solid #1c69d4; padding: .6rem .8rem; font-size: .9rem; }}
+ table.ai-table th {{ background: #f5f7f8; }}
+ .ai-note {{ background: #eef3f6; border-left: 3px solid #33566e; padding: .6rem .8rem; font-size: .9rem; border-radius: 8px; }}
 </style>
 </head>
 <body>

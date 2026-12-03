@@ -1,0 +1,605 @@
+{
+  "SE:8433": {
+    "tumor_mean_psi": 0.4089,
+    "normal_mean_psi": 0.6094,
+    "normal_max_psi": 0.868,
+    "normal_min_psi": 0.306,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "SE:11780": {
+    "tumor_mean_psi": 0.4041,
+    "normal_mean_psi": 0.7655,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.285,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "SE:14241": {
+    "tumor_mean_psi": 0.3012,
+    "normal_mean_psi": 0.5241,
+    "normal_max_psi": 0.707,
+    "normal_min_psi": 0.334,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 24,
+    "paired_recurrence_pct": 80.0
+  },
+  "SE:18074": {
+    "tumor_mean_psi": 0.3869,
+    "normal_mean_psi": 0.1582,
+    "normal_max_psi": 0.6,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "SE:18075": {
+    "tumor_mean_psi": 0.3275,
+    "normal_mean_psi": 0.1199,
+    "normal_max_psi": 0.375,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:22081": {
+    "tumor_mean_psi": 0.1325,
+    "normal_mean_psi": 0.331,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 18,
+    "paired_recurrence_pct": 60.0
+  },
+  "SE:23533": {
+    "tumor_mean_psi": 0.7975,
+    "normal_mean_psi": 0.5564,
+    "normal_max_psi": 0.785,
+    "normal_min_psi": 0.34,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:23782": {
+    "tumor_mean_psi": 0.4535,
+    "normal_mean_psi": 0.6526,
+    "normal_max_psi": 0.982,
+    "normal_min_psi": 0.251,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 19,
+    "paired_recurrence_pct": 63.3
+  },
+  "SE:27755": {
+    "tumor_mean_psi": 0.2041,
+    "normal_mean_psi": 0.4405,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 23,
+    "paired_recurrence_pct": 76.7
+  },
+  "SE:29082": {
+    "tumor_mean_psi": 0.2743,
+    "normal_mean_psi": 0.5269,
+    "normal_max_psi": 0.833,
+    "normal_min_psi": 0.251,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:30287": {
+    "tumor_mean_psi": 0.5701,
+    "normal_mean_psi": 0.2808,
+    "normal_max_psi": 0.577,
+    "normal_min_psi": 0.046,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:37674": {
+    "tumor_mean_psi": 0.5945,
+    "normal_mean_psi": 0.83,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.647,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 23,
+    "paired_recurrence_pct": 76.7
+  },
+  "SE:38353": {
+    "tumor_mean_psi": 0.317,
+    "normal_mean_psi": 0.5982,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.307,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 24,
+    "paired_recurrence_pct": 80.0
+  },
+  "SE:41339": {
+    "tumor_mean_psi": 0.3374,
+    "normal_mean_psi": 0.598,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.112,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "SE:46402": {
+    "tumor_mean_psi": 0.3825,
+    "normal_mean_psi": 0.637,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.318,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:49840": {
+    "tumor_mean_psi": 0.1818,
+    "normal_mean_psi": 0.4805,
+    "normal_max_psi": 0.767,
+    "normal_min_psi": 0.217,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 29,
+    "paired_recurrence_pct": 96.7
+  },
+  "SE:53579": {
+    "tumor_mean_psi": 0.1875,
+    "normal_mean_psi": 0.4492,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.213,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 25,
+    "paired_recurrence_pct": 83.3
+  },
+  "SE:53618": {
+    "tumor_mean_psi": 0.3335,
+    "normal_mean_psi": 0.6174,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.096,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:55252": {
+    "tumor_mean_psi": 0.7322,
+    "normal_mean_psi": 0.5258,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 19,
+    "paired_recurrence_pct": 63.3
+  },
+  "SE:59160": {
+    "tumor_mean_psi": 0.8315,
+    "normal_mean_psi": 0.6143,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.158,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "SE:60876": {
+    "tumor_mean_psi": 0.7423,
+    "normal_mean_psi": 0.4574,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "SE:60877": {
+    "tumor_mean_psi": 0.7226,
+    "normal_mean_psi": 0.4607,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.143,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "SE:66570": {
+    "tumor_mean_psi": 0.8296,
+    "normal_mean_psi": 0.6298,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 17,
+    "paired_recurrence_pct": 56.7
+  },
+  "SE:70213": {
+    "tumor_mean_psi": 0.2012,
+    "normal_mean_psi": 0.4493,
+    "normal_max_psi": 0.926,
+    "normal_min_psi": 0.202,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 24,
+    "paired_recurrence_pct": 80.0
+  },
+  "SE:72419": {
+    "tumor_mean_psi": 0.6038,
+    "normal_mean_psi": 0.8013,
+    "normal_max_psi": 0.967,
+    "normal_min_psi": 0.623,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 23,
+    "paired_recurrence_pct": 76.7
+  },
+  "SE:73555": {
+    "tumor_mean_psi": 0.2599,
+    "normal_mean_psi": 0.6265,
+    "normal_max_psi": 0.867,
+    "normal_min_psi": 0.408,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 27,
+    "paired_recurrence_pct": 90.0
+  },
+  "SE:78670": {
+    "tumor_mean_psi": 0.7743,
+    "normal_mean_psi": 0.5585,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.1,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 18,
+    "paired_recurrence_pct": 60.0
+  },
+  "SE:83953": {
+    "tumor_mean_psi": 0.6171,
+    "normal_mean_psi": 0.8203,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.303,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 19,
+    "paired_recurrence_pct": 63.3
+  },
+  "SE:85186": {
+    "tumor_mean_psi": 0.2688,
+    "normal_mean_psi": 0.5121,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.125,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "SE:85652": {
+    "tumor_mean_psi": 0.5349,
+    "normal_mean_psi": 0.293,
+    "normal_max_psi": 0.669,
+    "normal_min_psi": 0.036,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:93934": {
+    "tumor_mean_psi": 0.532,
+    "normal_mean_psi": 0.7721,
+    "normal_max_psi": 0.923,
+    "normal_min_psi": 0.666,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:100261": {
+    "tumor_mean_psi": 0.6138,
+    "normal_mean_psi": 0.3439,
+    "normal_max_psi": 0.648,
+    "normal_min_psi": 0.074,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 25,
+    "paired_recurrence_pct": 83.3
+  },
+  "SE:100270": {
+    "tumor_mean_psi": 0.3342,
+    "normal_mean_psi": 0.7515,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.137,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 26,
+    "paired_recurrence_pct": 86.7
+  },
+  "SE:104703": {
+    "tumor_mean_psi": 0.5703,
+    "normal_mean_psi": 0.3685,
+    "normal_max_psi": 0.714,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "SE:106049": {
+    "tumor_mean_psi": 0.3663,
+    "normal_mean_psi": 0.1566,
+    "normal_max_psi": 0.471,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 15,
+    "paired_recurrence_pct": 50.0
+  },
+  "SE:106581": {
+    "tumor_mean_psi": 0.5384,
+    "normal_mean_psi": 0.7554,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.451,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 18,
+    "paired_recurrence_pct": 60.0
+  },
+  "SE:108982": {
+    "tumor_mean_psi": 0.8204,
+    "normal_mean_psi": 0.5784,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.087,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "SE:109761": {
+    "tumor_mean_psi": 0.3067,
+    "normal_mean_psi": 0.0837,
+    "normal_max_psi": 0.364,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "SE:110364": {
+    "tumor_mean_psi": 0.3934,
+    "normal_mean_psi": 0.1895,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 17,
+    "paired_recurrence_pct": 56.7
+  },
+  "SE:113620": {
+    "tumor_mean_psi": 0.5239,
+    "normal_mean_psi": 0.2831,
+    "normal_max_psi": 0.619,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 19,
+    "paired_recurrence_pct": 63.3
+  },
+  "SE:114845": {
+    "tumor_mean_psi": 0.6786,
+    "normal_mean_psi": 0.448,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 17,
+    "paired_recurrence_pct": 56.7
+  },
+  "SE:121353": {
+    "tumor_mean_psi": 0.6026,
+    "normal_mean_psi": 0.3418,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "SE:121894": {
+    "tumor_mean_psi": 0.8908,
+    "normal_mean_psi": 0.592,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.077,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:125626": {
+    "tumor_mean_psi": 0.6188,
+    "normal_mean_psi": 0.2958,
+    "normal_max_psi": 0.695,
+    "normal_min_psi": 0.023,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:130532": {
+    "tumor_mean_psi": 0.5736,
+    "normal_mean_psi": 0.2757,
+    "normal_max_psi": 0.691,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "SE:131352": {
+    "tumor_mean_psi": 0.4629,
+    "normal_mean_psi": 0.6663,
+    "normal_max_psi": 0.801,
+    "normal_min_psi": 0.39,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 19,
+    "paired_recurrence_pct": 63.3
+  },
+  "SE:134164": {
+    "tumor_mean_psi": 0.6583,
+    "normal_mean_psi": 0.2673,
+    "normal_max_psi": 0.876,
+    "normal_min_psi": 0.115,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 26,
+    "paired_recurrence_pct": 86.7
+  },
+  "SE:135745": {
+    "tumor_mean_psi": 0.4668,
+    "normal_mean_psi": 0.6705,
+    "normal_max_psi": 0.946,
+    "normal_min_psi": 0.405,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 17,
+    "paired_recurrence_pct": 56.7
+  },
+  "SE:135800": {
+    "tumor_mean_psi": 0.1934,
+    "normal_mean_psi": 0.4294,
+    "normal_max_psi": 0.709,
+    "normal_min_psi": 0.242,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 24,
+    "paired_recurrence_pct": 80.0
+  },
+  "SE:141114": {
+    "tumor_mean_psi": 0.8384,
+    "normal_mean_psi": 0.5745,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.273,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "SE:142415": {
+    "tumor_mean_psi": 0.4234,
+    "normal_mean_psi": 0.6355,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.229,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 18,
+    "paired_recurrence_pct": 60.0
+  },
+  "MXE:2434": {
+    "tumor_mean_psi": 0.5071,
+    "normal_mean_psi": 0.7355,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.087,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "MXE:3316": {
+    "tumor_mean_psi": 0.4039,
+    "normal_mean_psi": 0.622,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.312,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "MXE:10925": {
+    "tumor_mean_psi": 0.6343,
+    "normal_mean_psi": 0.8416,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.61,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "MXE:12017": {
+    "tumor_mean_psi": 0.1792,
+    "normal_mean_psi": 0.4434,
+    "normal_max_psi": 0.627,
+    "normal_min_psi": 0.067,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 23,
+    "paired_recurrence_pct": 76.7
+  },
+  "MXE:12691": {
+    "tumor_mean_psi": 0.4296,
+    "normal_mean_psi": 0.227,
+    "normal_max_psi": 0.634,
+    "normal_min_psi": 0.01,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "MXE:19031": {
+    "tumor_mean_psi": 0.618,
+    "normal_mean_psi": 0.4041,
+    "normal_max_psi": 0.773,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  },
+  "MXE:21616": {
+    "tumor_mean_psi": 0.2128,
+    "normal_mean_psi": 0.4235,
+    "normal_max_psi": 0.875,
+    "normal_min_psi": 0.091,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 19,
+    "paired_recurrence_pct": 63.3
+  },
+  "RI:3991": {
+    "tumor_mean_psi": 0.6355,
+    "normal_mean_psi": 0.318,
+    "normal_max_psi": 0.667,
+    "normal_min_psi": 0.04,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "A3SS:9403": {
+    "tumor_mean_psi": 0.7939,
+    "normal_mean_psi": 0.5172,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.2,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 23,
+    "paired_recurrence_pct": 76.7
+  },
+  "A3SS:15483": {
+    "tumor_mean_psi": 0.4704,
+    "normal_mean_psi": 0.222,
+    "normal_max_psi": 0.457,
+    "normal_min_psi": 0.062,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 22,
+    "paired_recurrence_pct": 73.3
+  },
+  "A3SS:15830": {
+    "tumor_mean_psi": 0.65,
+    "normal_mean_psi": 0.4027,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.13,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 21,
+    "paired_recurrence_pct": 70.0
+  },
+  "A3SS:16206": {
+    "tumor_mean_psi": 0.5816,
+    "normal_mean_psi": 0.8182,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.231,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 18,
+    "paired_recurrence_pct": 60.0
+  },
+  "A5SS:475": {
+    "tumor_mean_psi": 0.3255,
+    "normal_mean_psi": 0.5258,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 18,
+    "paired_recurrence_pct": 60.0
+  },
+  "A5SS:2511": {
+    "tumor_mean_psi": 0.734,
+    "normal_mean_psi": 0.4502,
+    "normal_max_psi": 0.741,
+    "normal_min_psi": 0.133,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 24,
+    "paired_recurrence_pct": 80.0
+  },
+  "A5SS:8525": {
+    "tumor_mean_psi": 0.7407,
+    "normal_mean_psi": 0.4831,
+    "normal_max_psi": 1.0,
+    "normal_min_psi": 0.0,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 19,
+    "paired_recurrence_pct": 63.3
+  },
+  "A5SS:10498": {
+    "tumor_mean_psi": 0.6672,
+    "normal_mean_psi": 0.4482,
+    "normal_max_psi": 0.74,
+    "normal_min_psi": 0.228,
+    "valid_pairs": 30,
+    "paired_recurrence_n": 20,
+    "paired_recurrence_pct": 66.7
+  }
+}

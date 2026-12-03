@@ -22,8 +22,7 @@ from torch.utils.data import DataLoader
 from transformers import AutoTokenizer
 
 LAB_ROOT = Path(__file__).resolve().parent.parent
-
-
+# 中文维护说明：加载 _load_v3_trainer；输入参数：无显式参数；具体约束见函数体及原有文档。
 def _load_v3_trainer():
     here = Path(__file__).resolve().parent
     for cand in (here / "02_train_v3_hla.py", LAB_ROOT / "stage3_hla" / "02_train_v3_hla.py"):
@@ -140,8 +139,7 @@ def train_two_stage_fold(rows: list[dict], fold: int, args, v3, tokenizer, devic
 
     done_flag.write_text("ok", encoding="utf-8")
     return best_m
-
-
+# 中文维护说明：程序入口 main；输入参数：无显式参数；具体约束见函数体及原有文档。
 def main() -> None:
     parser = argparse.ArgumentParser(description="v4 两阶段自动串联 + 断点续训 5 折训练")
     parser.add_argument("--data", type=Path, required=True)

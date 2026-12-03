@@ -102,6 +102,10 @@ class StandardEvent:
     single_sample_driven: bool | None = None
     mapping_ambiguity: bool | None = None
     confidence_level: str = ""
+    source_file: str = ""
+    source_table_type: str = ""
+    ijc_sjc_summary: str = ""
+    sample_groups: str = ""
 
     def to_row(self, sample_ids: Iterable[str] = ()) -> dict[str, Any]:
         """转换为标准表的一行字段字典，并按 sample_ids 追加 PSI_<样本> 列（缺失写空串）。"""

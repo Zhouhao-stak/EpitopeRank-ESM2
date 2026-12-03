@@ -38,6 +38,17 @@ from .iedb import (
     IedbUnavailable,
     method_table,
 )
+from .immunopeptidome import (
+    MODE_ANY_ALLELE,
+    MODE_SAME_ALLELE,
+    RECOMMENDED_SOURCES,
+    LigandRecord,
+    ImmunopeptidomeResult,
+    dual_layer_filter,
+    filter_peptides as filter_normal_ligandome,
+    load_ligand_table,
+    normalize_hla,
+)
 from .pipeline import (
     LIMITATIONS,
     PEPTIDE_FIELDS,
@@ -49,6 +60,7 @@ from .pipeline import (
     predict_peptides,
     run,
 )
+from . import remote_predictor
 from .properties import describe, describe_many
 from .scoring import DEFAULT_WEIGHTS, SPLICING_WEIGHTS, WEIGHT_PRESETS, composite, describe as describe_scoring, rank
 from .sequences import (
@@ -74,13 +86,18 @@ __all__ = [
     "IedbError",
     "IedbResponseError",
     "IedbUnavailable",
+    "ImmunopeptidomeResult",
+    "LigandRecord",
     "LIMITATIONS",
     "METHODS",
     "MHC_I_LENGTHS",
     "MHC_II_LENGTHS",
+    "MODE_ANY_ALLELE",
+    "MODE_SAME_ALLELE",
     "PEPTIDE_FIELDS",
     "PREDICTION_FIELDS",
     "PeptideOptions",
+    "RECOMMENDED_SOURCES",
     "SelfFilterResult",
     "SelfReference",
     "SequenceError",
@@ -93,13 +110,18 @@ __all__ = [
     "describe_allele",
     "describe_many",
     "describe_scoring",
+    "dual_layer_filter",
+    "filter_normal_ligandome",
+    "load_ligand_table",
     "load_peptide_table",
     "method_table",
+    "normalize_hla",
     "normalize_peptide",
     "panel",
     "parse_panel",
     "predict_peptides",
     "rank",
+    "remote_predictor",
     "read_fasta",
     "run",
     "scan_proteomes",
@@ -114,7 +136,7 @@ def capabilities() -> dict[str, object]:
     Used by the API, the report and the agent before it decides to call a
     network service.
     """
-    from . import local_models, reference
+    from . import local_models, reference, remote_predictor
 
     return {
         "predictors": {
@@ -125,6 +147,8 @@ def capabilities() -> dict[str, object]:
             },
             "mhcflurry": local_models.status(),
             "esm2_lora": esm2_client.status(),
+            # 自建云端预测器（NetChop / PRIME / DeepImmuno 等包成 HTTP 服务后接入）
+            "remote": remote_predictor.status(),
         },
         "mhc_classes": [1, 2],
         "methods": method_table(),

@@ -12,7 +12,7 @@ import uuid
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from epitoperank.config import (
     Settings,
@@ -21,19 +21,11 @@ from epitoperank.config import (
     load_settings,
     pubmed_enabled,
 )
-from epitoperank.agent.loop import AgentRunResult, run_autonomous
-from epitoperank.agent.session import (
-    build_followup_actions,
-    load_state,
-    parse_followup,
-)
-from epitoperank.data.loader import load_dataset
-from epitoperank.integrations import capability_report
-from epitoperank.data.validator import validate_dataset
-from epitoperank.knowledge.rag import KnowledgeService
 from epitoperank.memory.project_memory import ProjectMemory
-from epitoperank.team import TeamRunResult, run_team
-from epitoperank.tools.context import RunContext
+
+if TYPE_CHECKING:
+    from epitoperank.team import TeamRunResult
+    from epitoperank.tools.context import RunContext
 
 
 @dataclass
@@ -135,7 +127,7 @@ class AnalysisOutcome:
                 for key, value in (getattr(self.context, "external", None) or {}).items()
             },
             # which optional open-source backends are actually installed
-            "capabilities": capability_report(),
+            "capabilities": _capability_report(),
         }
 
     # 中文备注：epitoperank：辅助处理大模型block（参数：无）
@@ -168,10 +160,17 @@ class AnalysisOutcome:
     # 中文备注：epitoperank：辅助处理agentblock（参数：无）
     def _agent_block(self) -> dict[str, Any]:
         """The autonomous agent's decision trace (empty in scripted mode)."""
+        from epitoperank.agent.loop import AgentRunResult
+
         team = self.team
         if not isinstance(team, AgentRunResult):
             return {}
         return team.as_dict()
+# 中文维护说明：处理 _capability_report；输入参数：无显式参数；具体约束见函数体及原有文档。
+def _capability_report() -> dict[str, Any]:
+    from epitoperank.integrations import capability_report
+
+    return capability_report()
 
 
 
@@ -286,6 +285,11 @@ def _run_analysis(
             print(f"[epitoperank] warning: {warning}")
     ensure_runtime_dirs(settings)
 
+    from epitoperank.data.loader import load_dataset
+    from epitoperank.data.validator import validate_dataset
+    from epitoperank.knowledge.rag import KnowledgeService
+    from epitoperank.tools.context import RunContext
+
     dataset = load_dataset(input_path)
     validation = validate_dataset(dataset)
     if not validation.ok:
@@ -352,6 +356,8 @@ def _run_analysis(
 
         team_result = run_autonomous(context, confirm_handler=confirm_handler)
     else:
+        from epitoperank.team import run_team
+
         team_result = run_team(context)
 
     # Model enrichment: narrative, gene notes, evidence summaries,
@@ -424,6 +430,13 @@ def resume_analysis(
     output_dir = output_root_path / project_id
     if not output_dir.is_dir():
         raise ValueError(f"Project artifacts missing for {project_id} at {output_dir}.")
+
+    from epitoperank.agent.loop import run_autonomous
+    from epitoperank.agent.session import build_followup_actions, load_state, parse_followup
+    from epitoperank.data.loader import load_dataset
+    from epitoperank.data.validator import validate_dataset
+    from epitoperank.knowledge.rag import KnowledgeService
+    from epitoperank.tools.context import RunContext
 
     dataset = load_dataset(source_dir)
     validation = validate_dataset(dataset)

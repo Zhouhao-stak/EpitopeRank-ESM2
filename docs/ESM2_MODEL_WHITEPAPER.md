@@ -1,4 +1,4 @@
-﻿# EpitopeRank · ESM-2-650M LoRA（v4 + v5-beta）新抗原免疫原性模型技术白皮书与系统接入方案
+# EpitopeRank · ESM-2-650M LoRA（v4 + v5-beta）新抗原免疫原性模型技术白皮书与系统接入方案
 
 > **文档用途**：本技术文稿完整阐述自研 **ESM-2-650M LoRA（v4 + v5-beta）HLA-I 限制性新抗原免疫原性预测与多组学临床融合模型** 的核心原理、20 篇顶刊论文湿实验验证数据、线上 128 核推理服务规范，以及**无缝接入 `EpitopeRank`（`E:\SpliceGAIP`）主系统的分步工程落地指南**。可直接用于科研论文方法学撰写、竞赛/项目申报支撑材料以及研发团队工程对接。
 
@@ -297,7 +297,7 @@ for row in candidate_rows:
 ## 六、上线验收检查清单（Integration QA Checklist）
 
 完成上述 5 步接入后，按以下 4 项验收即可正式发布：
-1. **向后兼容回归**：在未设置 `EPITOPERANK_ESM2_URL` 时运行 `pytest tests/integration/test_api.py tests/integration/test_route_hygiene.py`，确保原有 42+ 项测试 100% 通过。
+1. **向后兼容回归**：在未设置 `EPITOPERANK_ESM2_URL` 时运行 `pytest history/tests/integration/test_api.py history/tests/integration/test_route_hygiene.py`，确保原有 42+ 项测试 100% 通过。
 2. **在线联调验收**：配置 `EPITOPERANK_ESM2_URL` 与 `EPITOPERANK_ESM2_API_KEY`，输入 `KRAS G12D`（`VVVGADGVGK` / `WT: VVVGAGGVGK` / `HLA-A*11:01`），确认 `components_used` 包含 `"immunogenicity"`，且返回 `esm2_residue_weights` 与 `Tier-1` 分层。
 3. **超时降级验收**：临时填入不可达 URL，确认管线在超时后**无崩溃**、自动退回 5 维打分并在日志记录降级提示。
 4. **同机低延迟部署**：将 `EpitopeRank` Web 服务部署到同一台 128 核服务器时，直接将 `EPITOPERANK_ESM2_URL` 改为 `http://127.0.0.1:8090`，消除公网穿透延迟。

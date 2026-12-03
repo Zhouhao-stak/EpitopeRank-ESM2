@@ -14,13 +14,9 @@
   ``assembly_name`` 记录到 manifest。
 * ``local``（离线，可复现）：本地 GTF + FASTA（自动建立 .fai 索引）。
 
-支持的事件
-----------
-* **SE**：参考 CDS = 含盒式外显子的转录本 CDS；异常 CDS = 删去该外显子；
-  ``junction_nt`` = 连接点前的 CDS 核苷酸数。
-* **RI**：参考 CDS = 正常 CDS；异常 CDS = 在外显子边界插入保留内含子序列。
-* A3SS / A5SS / MXE 因需要更复杂的转录本选择，本版本明确记为
-  ``unsupported_event_type`` 并跳过，不做猜测。
+支持五类可变剪接事件：SE、RI、A3SS、A5SS、MXE。
+参考源支持本地 ``gtf + fasta`` 优先；未提供本地参考且开启
+``EPITOPERANK_OFFLINE_MODE`` 时明确报 ``ERR_MISSING_LOCAL_REF_OFFLINE``。
 
 科学边界：坐标必须与参考基因组版本一致；只保证所提供转录本的读码框，
 不证明该转录本就是样本里实际表达的异构体。产出仍属探索性候选。
@@ -32,6 +28,7 @@ import csv
 import gzip
 import hashlib
 import json
+import os
 import re
 import threading
 import time
@@ -41,6 +38,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from epitoperank.peptide.compliance import (
+    ERR_MISSING_LOCAL_REF_OFFLINE,
+    ERR_OFFLINE_BLOCKED,
+    OfflineModeError,
+    is_offline_mode,
+    require_online,
+)
 from epitoperank.splicing.parsers.rmats import discover_rmats_tables
 
 COMPLEMENT = str.maketrans("ACGTNacgtn", "TGCANtgcan")
@@ -51,6 +55,46 @@ CODON_TABLE = dict(zip(
 ))
 ENSEMBL = "https://rest.ensembl.org"
 CDS_FIELDS = ("event_id", "reference_cds", "altered_cds", "junction_nt")
+#: 写入 splice_orfs.tsv 的完整溯源字段（前 4 列严格保持 CDS_FIELDS 契约）。
+ORF_TABLE_FIELDS = (
+    "event_id",
+    "reference_cds",
+    "altered_cds",
+    "junction_nt",
+    "transcript_id",
+    "frame_status",
+    "orf_source",
+    "chromosome",
+    "strand",
+    "genomic_coordinates",
+    "coordinate_system",
+    "genome_build",
+    "gtf_version",
+    "source_table_type",
+    "ijc_sjc_summary",
+    "isoform_ambiguity_count",
+    "premature_stop",
+)
+
+#: 结构化跳过原因枚举（供 manifest 与下游审计展示）。
+SKIP_REASONS: dict[str, str] = {
+    "unsupported_event_type": "不支持的剪接事件类型",
+    "missing_coordinates": "缺少必需的外显子/内含子坐标列或坐标非数值",
+    "invalid_coordinates": "坐标区间非法（如起点大于终点）",
+    "no_coding_transcript": "该坐标区间未命中蛋白编码转录本",
+    "genome_build_mismatch_suspected": "该染色体/坐标未命中任何编码转录本，疑似参考基因组版本（如 hg19 vs GRCh38）不匹配",
+    "exon_not_coding": "目标外显子位于 UTR 非编码区，不改变蛋白编码序列",
+    "invalid_intron_length": "保留内含子长度异常（<=0 或 >20kb）",
+    "exon_forms_identical": "A3SS/A5SS 长短外显子起止完全一致",
+    "exon_forms_inconsistent": "A3SS/A5SS 长短外显子两端均不共享边界（坐标口径不一致）",
+    "exon_forms_not_overlapping": "长短外显子区间无重叠",
+    "exon_not_in_cds": "外显子公共区域未命中转录本 CDS",
+    "alternative_site_outside_cds": "可变剪接位点落在 CDS 边界之外",
+    "alternative_exon_too_long": "互斥外显子长度超过 20kb 上限",
+    "no_exclusive_exon_in_cds": "互斥外显子未完整落在参考转录本 CDS 内",
+    "no_reconstructable_orf": "候选转录本均无法重建可产生新肽的完整读码框",
+    "time_budget_exceeded": "超过单次重建时间预算",
+}
 
 #: 能重建 CDS 对照表的 rMATS 事件类型（对应五类剪接事件全集）。
 SUPPORTED_EVENT_TYPES = ("SE", "RI", "A3SS", "A5SS", "MXE")
@@ -73,11 +117,12 @@ def _cache_path(cache_dir: Path, url: str) -> Path:
 
 def _http(url: str, *, timeout: float = 40.0, cache_dir: Path | None = None,
           retries: int = 3) -> str:
-    """直连（绕过本机代理）取文本，带磁盘缓存与重试。"""
+    """遵守系统代理配置取文本，带磁盘缓存、离线总闸与重试。"""
     cached = _cache_path(cache_dir, url) if cache_dir else None
     if cached and cached.is_file():
         return cached.read_text(encoding="utf-8")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    require_online("Ensembl REST", url=url, code=ERR_OFFLINE_BLOCKED)
+    opener = urllib.request.build_opener()
     opener.addheaders = [("Content-Type", "application/json"),
                          ("User-Agent", "EpitopeRank-ORFBuilder/1.0")]
     last: Exception | None = None
@@ -118,6 +163,10 @@ class ReferenceProvider:
     def assembly(self) -> str:
         """返回基因组版本声明，写进 manifest。"""
         raise NotImplementedError
+
+    def gtf_version(self) -> str:
+        """返回 GTF/注释版本声明，写进 splice_orfs.tsv 与 manifest。"""
+        return "unknown"
 
 
 class EnsemblReference(ReferenceProvider):
@@ -236,13 +285,15 @@ class EnsemblReference(ReferenceProvider):
     # 中文备注：剪接解析：辅助处理assembly（参数：无）
     def assembly(self) -> str:
         return self._assembly or "Ensembl REST (GRCh38)"
+    def gtf_version(self) -> str:
+        return "Ensembl REST live annotation"
 
 
 class LocalReference(ReferenceProvider):
     """本地 GTF + FASTA 参考源；FASTA 需带 .fai（无则自动建立）。"""
 
     # 中文备注：剪接解析：初始化__init__（参数：gtf、fasta）
-    def __init__(self, gtf: Path, fasta: Path) -> None:
+    def __init__(self, gtf: Path, fasta: Path, *, gtf_version: str = "", genome_build: str = "") -> None:
         self.gtf = Path(gtf)
         self.fasta = Path(fasta)
         if not self.gtf.is_file() or not self.fasta.is_file():
@@ -250,6 +301,8 @@ class LocalReference(ReferenceProvider):
         self._cds: dict[str, list[dict[str, Any]]] = {}
         self._meta: dict[str, dict[str, Any]] = {}
         self._fai: dict[str, tuple[int, int, int, int]] = {}
+        self._gtf_version = str(gtf_version or "").strip()
+        self._genome_build = str(genome_build or "").strip()
         self._load_gtf()
         self._load_fai()
 
@@ -268,7 +321,21 @@ class LocalReference(ReferenceProvider):
     def _load_gtf(self) -> None:
         with self._opener(self.gtf) as fh:
             for line in fh:
-                if not line or line.startswith("#"):
+                if not line:
+                    continue
+                if line.startswith("#"):
+                    header_line = line.lstrip("#!").strip()
+                    low = header_line.lower()
+                    if not self._genome_build and (
+                        low.startswith("genome-build") or low.startswith("genome_build")
+                    ):
+                        parts = header_line.split(None, 1)
+                        if len(parts) == 2:
+                            self._genome_build = parts[1].strip()
+                    if not self._gtf_version and any(
+                        tok in low for tok in ("gencode", "ensembl", "genome-version", "release")
+                    ):
+                        self._gtf_version = header_line[:120]
                     continue
                 cols = line.rstrip("\n").split("\t")
                 if len(cols) < 9 or cols[2] != "CDS":
@@ -373,7 +440,51 @@ class LocalReference(ReferenceProvider):
 
     # 中文备注：剪接解析：辅助处理assembly（参数：无）
     def assembly(self) -> str:
+        if self._genome_build:
+            return self._genome_build
         return f"local: {self.gtf.name} + {self.fasta.name}"
+    # 中文维护说明：处理 gtf_version；输入参数：无显式参数；具体约束见函数体及原有文档。
+    def gtf_version(self) -> str:
+        return self._gtf_version or self.gtf.name
+
+
+def choose_reference_provider(
+    gtf: str | Path | None = None,
+    fasta: str | Path | None = None,
+    *,
+    source: str = "auto",
+    cache_dir: Path | None = None,
+    gtf_version: str = "",
+    genome_build: str = "",
+) -> ReferenceProvider:
+    """本地 GTF+FASTA 优先选择参考源；离线模式缺本地参考时报 ERR_MISSING_LOCAL_REF_OFFLINE。"""
+    src = (source or "auto").strip().lower()
+    raw_gtf = str(gtf or os.getenv("EPITOPERANK_LOCAL_GTF", "")).strip()
+    raw_fasta = str(fasta or os.getenv("EPITOPERANK_LOCAL_FASTA", "")).strip()
+    has_local = bool(raw_gtf and raw_fasta and Path(raw_gtf).is_file() and Path(raw_fasta).is_file())
+    if src == "local":
+        if not has_local:
+            if is_offline_mode():
+                raise OfflineModeError(
+                    "未提供有效的本地 GTF+FASTA 参考文件且已开启 EPITOPERANK_OFFLINE_MODE",
+                    code=ERR_MISSING_LOCAL_REF_OFFLINE,
+                )
+            raise FileNotFoundError("本地参考需要同时提供存在的 GTF 与 FASTA 文件")
+        return LocalReference(
+            Path(raw_gtf), Path(raw_fasta), gtf_version=gtf_version, genome_build=genome_build
+        )
+    if src == "auto" and has_local:
+        return LocalReference(
+            Path(raw_gtf), Path(raw_fasta), gtf_version=gtf_version, genome_build=genome_build
+        )
+    if is_offline_mode():
+        raise OfflineModeError(
+            "未提供本地 GTF+FASTA 参考文件且已开启 EPITOPERANK_OFFLINE_MODE，已阻断访问 Ensembl REST",
+            code=ERR_MISSING_LOCAL_REF_OFFLINE,
+        )
+    if src not in {"auto", "ensembl"}:
+        raise ValueError(f"unsupported reference source: {source!r} (use auto, local or ensembl)")
+    return EnsemblReference(cache_dir=cache_dir)
 
 
 # ---------------------------------------------------------------------------
@@ -499,57 +610,121 @@ def _num(row: dict[str, str], *keys: str) -> float:
     return float("nan")
 
 
+def _csv_mean(raw: str) -> float:
+    """计算逗号分隔数值串（如 IncLevel1）的算术均值，缺失返回 NaN。"""
+    vals: list[float] = []
+    for part in str(raw or "").split(","):
+        text = part.strip()
+        if not text or text.upper() in {"NA", "NAN"}:
+            continue
+        try:
+            vals.append(float(text))
+        except ValueError:
+            continue
+    return (sum(vals) / len(vals)) if vals else float("nan")
+
+
+def _csv_sum(raw: str) -> int:
+    """计算逗号分隔整数串（如 IJC_SAMPLE_1）的总和。"""
+    total = 0
+    for part in str(raw or "").split(","):
+        text = part.strip()
+        if not text or text.upper() in {"NA", "NAN"}:
+            continue
+        try:
+            total += int(float(text))
+        except ValueError:
+            continue
+    return total
+
+
 def _select_events(input_dir: Path, *, event_ids: list[str] | None,
                    fdr_max: float, min_abs_dpsi: float, max_events: int) -> list[dict[str, Any]]:
-    """从原始 rMATS 表筛选显著事件，返回带完整坐标信息的记录。"""
+    """从原始 rMATS 表筛选显著事件，返回带完整坐标与来源信息的记录。"""
     tables = discover_rmats_tables(input_dir, max_depth=2)
     wanted = set(event_ids or [])
     found: list[dict[str, Any]] = []
     for event_type, table in tables.items():
+        table_mode = table.count_mode or (
+            "JCEC" if "jcec" in table.name.lower() else "JC"
+        )
         for row in _read_rows(table.path):
             raw_id = row.get("id", "")
             eid = f"{event_type}:{raw_id}"
             if wanted and eid not in wanted:
                 continue
-            fdr, dpsi = _num(row, "fdr"), _num(row, "incleveldifference")
+            fdr = _num(row, "fdr")
+            dpsi = _num(row, "incleveldifference", "delta_psi")
+            if dpsi != dpsi:
+                m1 = _csv_mean(row.get("inclevel1", ""))
+                m2 = _csv_mean(row.get("inclevel2", ""))
+                if m1 == m1 and m2 == m2:
+                    dpsi = round(m1 - m2, 6)
             if fdr == fdr and fdr > fdr_max:
                 continue
             if dpsi == dpsi and abs(dpsi) < min_abs_dpsi:
                 continue
             if dpsi != dpsi or fdr != fdr:
                 continue
+            ijc1 = _csv_sum(row.get("ijc_sample_1", "") or row.get("ijc_sample1", ""))
+            sjc1 = _csv_sum(row.get("sjc_sample_1", "") or row.get("sjc_sample1", ""))
+            ijc2 = _csv_sum(row.get("ijc_sample_2", "") or row.get("ijc_sample2", ""))
+            sjc2 = _csv_sum(row.get("sjc_sample_2", "") or row.get("sjc_sample2", ""))
             found.append({
                 "event_id": eid, "event_type": event_type,
                 "gene_id": row.get("geneid", ""), "gene_symbol": row.get("genesymbol", ""),
                 "chrom": row.get("chr", ""), "strand": row.get("strand", ""),
                 "fdr": fdr, "delta_psi": dpsi, "row": row,
-                "support": _num(row, "ijc_sample_1", "ijc_sample_2") or 0.0,
+                "support": float(ijc1 + ijc2 + sjc1 + sjc2) or (_num(row, "ijc_sample_1", "ijc_sample_2") or 0.0),
+                "source_table_type": table_mode,
+                "source_file": table.name,
+                "ijc_sjc_summary": f"IJC1={ijc1};SJC1={sjc1};IJC2={ijc2};SJC2={sjc2}",
             })
     found.sort(key=lambda e: (abs(e["delta_psi"]), e["support"]), reverse=True)
     return found[:max_events]
 
 
+def _has_premature_stop(cds: str) -> str:
+    """判断翻译是否在末密码子之前提前出现终止密码子。"""
+    clean = cds.strip().upper().replace("U", "T")
+    stops = [idx for idx in range(0, len(clean) - (len(clean) % 3), 3)
+             if CODON_TABLE.get(clean[idx:idx + 3]) == "*"]
+    return "yes" if (stops and stops[0] < len(clean) - 3) else "no"
+
+
 def _build_one(event: dict[str, Any], provider: ReferenceProvider) -> dict[str, Any]:
-    """为单个事件重建 CDS 对，返回结果字典（含 reason 时表示跳过）。"""
+    """为单个事件重建 CDS 对，返回含 6 类完整溯源的结果字典（含 reason 时表示跳过）。"""
     etype = event["event_type"]
     if etype not in SUPPORTED_EVENT_TYPES:
         return {"reason": "unsupported_event_type"}
     row, strand = event["row"], (1 if event["strand"] == "+" else -1)
-    chrom = event["chrom"].replace("chr", "")
+    raw_chrom = str(event.get("chrom") or "")
+    chrom = raw_chrom.replace("chr", "")
     try:
         span = _event_span(etype, row)
     except (KeyError, ValueError):
         return {"reason": "missing_coordinates"}
     exon_start, exon_end = span
+    if exon_start > exon_end:
+        return {"reason": "invalid_coordinates"}
     transcripts = provider.transcripts(chrom, exon_start, exon_end, strand, event["gene_id"])
     if not transcripts:
         return {"reason": "no_coding_transcript"}
     if etype == "SE" and not any(t.get("coding") for t in transcripts):
         # 盒式外显子落在 UTR：坐标能重建转录本结构，但不改变蛋白序列
         return {"reason": "exon_not_coding"}
+    # 统计全部匹配该事件编码区的候选转录本数（isoform_ambiguity_count），避免静默丢弃多异构体信息
+    coding_transcripts = [t for t in transcripts if t.get("coding")]
+    ambiguity_pool = coding_transcripts or transcripts
+    isoform_ambiguity_count = len(ambiguity_pool)
+    candidate_transcript_ids = [str(t.get("id") or "") for t in ambiguity_pool if t.get("id")]
     # 控制单个事件的外部请求量：只试前若干个最相关的转录本，
     # 并跳过跨度过大的转录本（一次序列请求最多 300kb）。
     candidates = [t for t in transcripts if t["end"] - t["start"] <= 200_000][:4]
+    genomic_coordinates = f"{raw_chrom or chrom}:{exon_start}-{exon_end}"
+    orf_source = "local_gtf_fasta" if isinstance(provider, LocalReference) else (
+        "ensembl_rest" if isinstance(provider, EnsemblReference) else provider.assembly()
+    )
     for transcript in candidates:
         try:
             assembled = assemble_cds(provider, transcript)
@@ -592,18 +767,34 @@ def _build_one(event: dict[str, Any], provider: ReferenceProvider) -> dict[str, 
             "event_id": event["event_id"], "reference_cds": ref,
             "altered_cds": alt, "junction_nt": junction,
             "transcript_id": transcript["id"], "frame_status": frame,
+            "orf_source": orf_source,
             "gene_symbol": event["gene_symbol"], "delta_psi": event["delta_psi"],
             "fdr": event["fdr"],
+            "chromosome": raw_chrom or chrom,
+            "strand": event.get("strand", ""),
+            "genomic_coordinates": genomic_coordinates,
+            "coordinate_system": "1-based-inclusive",
+            "genome_build": provider.assembly(),
+            "gtf_version": provider.gtf_version(),
+            "source_table_type": event.get("source_table_type", ""),
+            "ijc_sjc_summary": event.get("ijc_sjc_summary", ""),
+            "isoform_ambiguity_count": isoform_ambiguity_count,
+            "candidate_transcript_count": isoform_ambiguity_count,
+            "candidate_transcript_ids": candidate_transcript_ids,
+            "candidate_transcripts": candidate_transcript_ids,
+            "isoform_ambiguity": "MULTIPLE_TRANSCRIPTS" if isoform_ambiguity_count >= 2 else "",
+            "premature_stop": _has_premature_stop(alt),
         }
     return {"reason": "no_reconstructable_orf"}
 
 
-def _int_field(row: dict[str, str], key: str) -> int:
-    """读取 rMATS 的坐标列，缺失或非数值时抛 KeyError。"""
-    value = row.get(key)
-    if value in (None, ""):
-        raise KeyError(key)
-    return int(float(value))
+def _int_field(row: dict[str, str], *keys: str) -> int:
+    """按别名顺序读取 rMATS 的坐标列，全部缺失或非数值时抛 KeyError。"""
+    for key in keys:
+        value = row.get(key)
+        if value not in (None, ""):
+            return int(float(value))
+    raise KeyError(keys[0] if keys else "")
 
 
 def _event_span(etype: str, row: dict[str, str]) -> tuple[int, int]:
@@ -613,11 +804,11 @@ def _event_span(etype: str, row: dict[str, str]) -> tuple[int, int]:
     if etype == "RI":
         return _int_field(row, "riexonstart_0base") + 1, _int_field(row, "riexonend")
     if etype in {"A3SS", "A5SS"}:
-        # rMATS 的短型外显子列名是 shortES / shortEE（不是 shortExonStart_0base）
+        # 优先 rMATS 官方 shortES/shortEE，同时兼容旧别名 shortExonStart_0base/shortExonEnd
         low = _int_field(row, "longexonstart_0base") + 1
         high = _int_field(row, "longexonend")
-        low2 = _int_field(row, "shortes") + 1
-        high2 = _int_field(row, "shortee")
+        low2 = _int_field(row, "shortes", "shortexonstart_0base") + 1
+        high2 = _int_field(row, "shortee", "shortexonend")
         return min(low, low2), max(high, high2)
     low = _int_field(row, "1stexonstart_0base") + 1
     high = _int_field(row, "1stexonend")
@@ -654,17 +845,21 @@ def _ri_alternative(assembled: AssembledCDS, provider: ReferenceProvider,
                     ) -> tuple[str | None, list[int], str, str]:
     """RI：把保留的内含子插在两个相邻 CDS 区段之间。"""
     try:
+        # rMATS 口径：upstreamEE 为 1-based 闭区间终点，downstreamES 为 0-based 起点
+        # （下游外显子 1-based 起点为 downstreamES + 1），因此保留内含子 1-based 闭区间为
+        # [upstreamEE + 1, downstreamES]。
         intron_start = _int_field(row, "upstreamee") + 1
-        intron_end = _int_field(row, "downstreames") - 1
+        intron_end = _int_field(row, "downstreames")
     except (KeyError, ValueError):
         return None, [], "", "missing_coordinates"
     if intron_end <= intron_start or intron_end - intron_start > 20_000:
         return None, [], "", "invalid_intron_length"
     segs = assembled.segments
+    i1, i2 = _tx_span(intron_start, intron_end, strand)
     idx = next((i for i, s in enumerate(segs)
-                if s["genomic_end"] < intron_start
-                and i + 1 < len(segs)
-                and segs[i + 1]["genomic_start"] > intron_end), -1)
+                if i + 1 < len(segs)
+                and _tx_span(s["genomic_start"], s["genomic_end"], strand)[1] < i1
+                and _tx_span(segs[i + 1]["genomic_start"], segs[i + 1]["genomic_end"], strand)[0] > i2), -1)
     if idx < 0:
         return None, [], "", ""
     offset = assembled.segment_offset(idx) + segs[idx]["length"]
@@ -692,8 +887,8 @@ def _shifted_exon_alternative(assembled: AssembledCDS, provider: ReferenceProvid
     try:
         long_form = (_int_field(row, "longexonstart_0base") + 1,
                      _int_field(row, "longexonend"))
-        short_form = (_int_field(row, "shortes") + 1,
-                      _int_field(row, "shortee"))
+        short_form = (_int_field(row, "shortes", "shortexonstart_0base") + 1,
+                      _int_field(row, "shortee", "shortexonend"))
     except (KeyError, ValueError):
         return None, [], "", "missing_coordinates"
     l1, l2 = _tx_span(long_form[0], long_form[1], strand)
@@ -724,10 +919,11 @@ def _shifted_exon_alternative(assembled: AssembledCDS, provider: ReferenceProvid
     short_boundary = s1 if side == "low" else s2
     seg_boundary = g1 if side == "low" else g2
     if seg_boundary == long_boundary and g1 <= d_start and d_end <= g2:
-        # 转录本含长型：删掉差异段
+        # 转录本含长型：删掉差异段；若长度不是 3 的倍数则构成移码
         offset = base + (d_start - g1)
         alt = assembled.sequence[:offset] + assembled.sequence[offset + d_len:]
-        return alt, [offset], "exon_shortened", ""
+        frame = "frameshift" if d_len % 3 else "exon_shortened"
+        return alt, [offset], frame, ""
     if seg_boundary == short_boundary:
         # 转录本含短型：把差异段插在相邻的区段边界上
         offset = base if side == "low" else base + seg["length"]
@@ -736,7 +932,8 @@ def _shifted_exon_alternative(assembled: AssembledCDS, provider: ReferenceProvid
         if strand < 0:
             extra = _revcomp(extra)
         alt = assembled.sequence[:offset] + extra + assembled.sequence[offset:]
-        return alt, [offset], "exon_lengthened", ""
+        frame = "frameshift" if len(extra) % 3 else "exon_lengthened"
+        return alt, [offset], frame, ""
     return None, [], "", "alternative_site_outside_cds"
 
 
@@ -778,12 +975,27 @@ def _mutually_exclusive_alternative(assembled: AssembledCDS, provider: Reference
 
 
 
-def build_orf_table(input_dir: Path, output: Path, *, provider: ReferenceProvider,
+def _skip_entry(event_id: str, reason: str) -> dict[str, str]:
+    """构造结构化跳过原因条目（含枚举代码与可读说明）。"""
+    code = reason if reason in SKIP_REASONS else (
+        "runtime_error" if reason.startswith("error:") else reason
+    )
+    return {
+        "event_id": event_id,
+        "reason": reason,
+        "reason_code": code,
+        "reason_detail": SKIP_REASONS.get(code, reason),
+    }
+
+
+def build_orf_table(input_dir: Path, output: Path, *, provider: ReferenceProvider | None = None,
                     event_ids: list[str] | None = None, fdr_max: float = 0.05,
                     min_abs_dpsi: float = 0.1, max_events: int = 25,
                     time_budget: float = 180.0,
                     progress_cb: Callable[[int, int, str], None] | None = None) -> dict[str, Any]:
     """从 rMATS 表重建 CDS 对照表，并返回可审计的构建摘要。"""
+    if provider is None:
+        provider = choose_reference_provider()
     input_dir, output = Path(input_dir), Path(output)
     events = _select_events(input_dir, event_ids=event_ids, fdr_max=fdr_max,
                             min_abs_dpsi=min_abs_dpsi, max_events=max_events)
@@ -796,7 +1008,7 @@ def build_orf_table(input_dir: Path, output: Path, *, provider: ReferenceProvide
     if isinstance(provider, EnsemblReference) and total > 1:
         outcomes: list[dict[str, Any] | None] = [None] * total
         done_count = 0
-
+        # 中文维护说明：处理 _worker；输入参数：idx、ev；具体约束见函数体及原有文档。
         def _worker(idx: int, ev: dict[str, Any]) -> tuple[int, dict[str, Any]]:
             if time.monotonic() - started > time_budget:
                 return idx, {"reason": "time_budget_exceeded"}
@@ -819,39 +1031,41 @@ def build_orf_table(input_dir: Path, output: Path, *, provider: ReferenceProvide
         for idx, event in enumerate(events):
             result = outcomes[idx] or {"reason": "skipped"}
             if "reason" in result:
-                skipped.append({"event_id": event["event_id"], "reason": result["reason"]})
+                skipped.append(_skip_entry(event["event_id"], str(result["reason"])))
             else:
                 rows.append(result)
     else:
         for index, event in enumerate(events):
             if time.monotonic() - started > time_budget:
-                skipped.extend({"event_id": e["event_id"], "reason": "time_budget_exceeded"}
+                skipped.extend(_skip_entry(e["event_id"], "time_budget_exceeded")
                                for e in events[index:])
                 break
             try:
                 result = _build_one(event, provider)
             except Exception as exc:  # noqa: BLE001 - 单事件失败不影响整批
-                skipped.append({"event_id": event["event_id"], "reason": f"error: {exc}"})
+                skipped.append(_skip_entry(event["event_id"], f"error: {exc}"))
                 if progress_cb is not None:
                     progress_cb(index + 1, total, event["event_id"])
                 continue
             if progress_cb is not None:
                 progress_cb(index + 1, total, event.get("gene_symbol") or event["event_id"])
             if "reason" in result:
-                skipped.append({"event_id": event["event_id"], "reason": result["reason"]})
+                skipped.append(_skip_entry(event["event_id"], str(result["reason"])))
                 continue
             rows.append(result)
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", encoding="utf-8", newline="") as fh:
         writer = csv.writer(fh, delimiter="\t", lineterminator="\n")
-        writer.writerow(CDS_FIELDS)
+        writer.writerow(ORF_TABLE_FIELDS)
         for row in rows:
-            writer.writerow([row[k] for k in CDS_FIELDS])
+            writer.writerow([row.get(k, "") for k in ORF_TABLE_FIELDS])
     manifest = {
         "input_dir": str(input_dir), "output": str(output),
         "reference": provider.assembly(),
         "genome_build": provider.assembly(),
+        "gtf_version": provider.gtf_version(),
         "event_count": len(events), "written": len(rows), "skipped": skipped,
+        "skip_reason_catalog": dict(SKIP_REASONS),
         "filters": {"fdr_max": fdr_max, "min_abs_dpsi": min_abs_dpsi,
                     "max_events": max_events, "time_budget": time_budget,
                     "event_ids": event_ids or []},
@@ -867,6 +1081,21 @@ def build_orf_table(input_dir: Path, output: Path, *, provider: ReferenceProvide
             {"event_id": r["event_id"], "gene_symbol": r.get("gene_symbol", ""),
              "transcript_id": r.get("transcript_id", ""),
              "frame_status": r.get("frame_status", ""),
+             "orf_source": r.get("orf_source", ""),
+             "chromosome": r.get("chromosome", ""),
+             "strand": r.get("strand", ""),
+             "genomic_coordinates": r.get("genomic_coordinates", ""),
+             "coordinate_system": r.get("coordinate_system", "1-based-inclusive"),
+             "genome_build": r.get("genome_build", provider.assembly()),
+             "gtf_version": r.get("gtf_version", provider.gtf_version()),
+             "source_table_type": r.get("source_table_type", ""),
+             "ijc_sjc_summary": r.get("ijc_sjc_summary", ""),
+             "isoform_ambiguity_count": r.get("isoform_ambiguity_count", 1),
+             "candidate_transcript_count": r.get("candidate_transcript_count", r.get("isoform_ambiguity_count", 1)),
+             "candidate_transcript_ids": r.get("candidate_transcript_ids", []),
+             "candidate_transcripts": r.get("candidate_transcripts", r.get("candidate_transcript_ids", [])),
+             "isoform_ambiguity": r.get("isoform_ambiguity", ""),
+             "premature_stop": r.get("premature_stop", ""),
              "junction_nt": r["junction_nt"],
              "reference_cds_length": len(r["reference_cds"]),
              "altered_cds_length": len(r["altered_cds"])} for r in rows

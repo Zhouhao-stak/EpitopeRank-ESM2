@@ -1,0 +1,268 @@
+{
+ "input_pairs": 5763,
+ "scored_pairs": 5763,
+ "unique_peptides": 1921,
+ "errors": [],
+ "integrated_min": 0.1549,
+ "integrated_median": 0.2376,
+ "integrated_p90": 0.3649,
+ "integrated_max": 0.7686,
+ "top_genes": [
+  [
+   "BLTP1",
+   13
+  ],
+  [
+   "NUMA1",
+   8
+  ],
+  [
+   "COL6A3",
+   7
+  ],
+  [
+   "CLK4",
+   6
+  ],
+  [
+   "TARS2",
+   6
+  ],
+  [
+   "ABHD11",
+   5
+  ],
+  [
+   "CAMKK2",
+   5
+  ],
+  [
+   "GSTM4",
+   4
+  ],
+  [
+   "SMARCC2",
+   4
+  ],
+  [
+   "INSR",
+   3
+  ]
+ ],
+ "top_alleles": [
+  [
+   "HLA-A*11:01",
+   43
+  ],
+  [
+   "HLA-A*02:01",
+   32
+  ],
+  [
+   "HLA-A*24:02",
+   25
+  ]
+ ],
+ "top20": [
+  {
+   "rank": 1,
+   "peptide": "RTLSGTPEESK",
+   "allele": "HLA-A*11:01",
+   "gene": "COL6A3",
+   "event": "SE",
+   "esm2": "0.797",
+   "mhcflurry_nm": 45.454964,
+   "integrated": 0.768575
+  },
+  {
+   "rank": 2,
+   "peptide": "SMKSWTLWV",
+   "allele": "HLA-A*02:01",
+   "gene": "CLK4",
+   "event": "SE",
+   "esm2": "0.7638",
+   "mhcflurry_nm": 27.148193,
+   "integrated": 0.749285
+  },
+  {
+   "rank": 3,
+   "peptide": "KLGLDFPNV",
+   "allele": "HLA-A*02:01",
+   "gene": "GSTM4",
+   "event": "SE",
+   "esm2": "0.7599",
+   "mhcflurry_nm": 24.19312,
+   "integrated": 0.736009
+  },
+  {
+   "rank": 4,
+   "peptide": "SSHQSRSMK",
+   "allele": "HLA-A*11:01",
+   "gene": "CLK4",
+   "event": "SE",
+   "esm2": "0.7262",
+   "mhcflurry_nm": 46.460912,
+   "integrated": 0.722309
+  },
+  {
+   "rank": 5,
+   "peptide": "LTAQVEELSKK",
+   "allele": "HLA-A*11:01",
+   "gene": "NUMA1",
+   "event": "SE",
+   "esm2": "0.721",
+   "mhcflurry_nm": 60.499881,
+   "integrated": 0.712143
+  },
+  {
+   "rank": 6,
+   "peptide": "AQVEELSKK",
+   "allele": "HLA-A*11:01",
+   "gene": "NUMA1",
+   "event": "SE",
+   "esm2": "0.6986",
+   "mhcflurry_nm": 41.968052,
+   "integrated": 0.711214
+  },
+  {
+   "rank": 7,
+   "peptide": "GITPNIQTV",
+   "allele": "HLA-A*02:01",
+   "gene": "BLTP1",
+   "event": "SE",
+   "esm2": "0.6929",
+   "mhcflurry_nm": 104.3276,
+   "integrated": 0.70939
+  },
+  {
+   "rank": 8,
+   "peptide": "RSMKSWTLWVK",
+   "allele": "HLA-A*11:01",
+   "gene": "CLK4",
+   "event": "SE",
+   "esm2": "0.7811",
+   "mhcflurry_nm": 138.608809,
+   "integrated": 0.707406
+  },
+  {
+   "rank": 9,
+   "peptide": "SMKSWTLWVK",
+   "allele": "HLA-A*11:01",
+   "gene": "CLK4",
+   "event": "SE",
+   "esm2": "0.6715",
+   "mhcflurry_nm": 29.201935,
+   "integrated": 0.706646
+  },
+  {
+   "rank": 10,
+   "peptide": "QTVVKCSIAK",
+   "allele": "HLA-A*11:01",
+   "gene": "BLTP1",
+   "event": "SE",
+   "esm2": "0.6194",
+   "mhcflurry_nm": 68.044251,
+   "integrated": 0.692169
+  },
+  {
+   "rank": 11,
+   "peptide": "CSSHQSRSMK",
+   "allele": "HLA-A*11:01",
+   "gene": "CLK4",
+   "event": "SE",
+   "esm2": "0.7212",
+   "mhcflurry_nm": 113.338108,
+   "integrated": 0.690128
+  },
+  {
+   "rank": 12,
+   "peptide": "VVFVPRPSRK",
+   "allele": "HLA-A*11:01",
+   "gene": "INSR",
+   "event": "SE",
+   "esm2": "0.7499",
+   "mhcflurry_nm": 108.451062,
+   "integrated": 0.684208
+  },
+  {
+   "rank": 13,
+   "peptide": "MLPTAQWSV",
+   "allele": "HLA-A*02:01",
+   "gene": "LSP1",
+   "event": "MXE",
+   "esm2": "0.6362",
+   "mhcflurry_nm": 8.011035,
+   "integrated": 0.682834
+  },
+  {
+   "rank": 14,
+   "peptide": "KLTAQVEEL",
+   "allele": "HLA-A*02:01",
+   "gene": "NUMA1",
+   "event": "SE",
+   "esm2": "0.6116",
+   "mhcflurry_nm": 34.485169,
+   "integrated": 0.675939
+  },
+  {
+   "rank": 15,
+   "peptide": "FLYVILFFF",
+   "allele": "HLA-A*02:01",
+   "gene": "BLTP1",
+   "event": "RI",
+   "esm2": "0.6307",
+   "mhcflurry_nm": 147.706041,
+   "integrated": 0.674177
+  },
+  {
+   "rank": 16,
+   "peptide": "GITPNIQTVVK",
+   "allele": "HLA-A*11:01",
+   "gene": "BLTP1",
+   "event": "SE",
+   "esm2": "0.6693",
+   "mhcflurry_nm": 171.203481,
+   "integrated": 0.674039
+  },
+  {
+   "rank": 17,
+   "peptide": "TAQVEELSKK",
+   "allele": "HLA-A*11:01",
+   "gene": "NUMA1",
+   "event": "SE",
+   "esm2": "0.7406",
+   "mhcflurry_nm": 188.599117,
+   "integrated": 0.671179
+  },
+  {
+   "rank": 18,
+   "peptide": "ISIPLTETNK",
+   "allele": "HLA-A*11:01",
+   "gene": "SPAG9",
+   "event": "SE",
+   "esm2": "0.5034",
+   "mhcflurry_nm": 74.674608,
+   "integrated": 0.668247
+  },
+  {
+   "rank": 19,
+   "peptide": "HFDRGEAEF",
+   "allele": "HLA-A*24:02",
+   "gene": "ACTN1",
+   "event": "SE",
+   "esm2": "0.5989",
+   "mhcflurry_nm": 46.576539,
+   "integrated": 0.664465
+  },
+  {
+   "rank": 20,
+   "peptide": "SIPLTETNK",
+   "allele": "HLA-A*11:01",
+   "gene": "SPAG9",
+   "event": "SE",
+   "esm2": "0.5473",
+   "mhcflurry_nm": 157.564097,
+   "integrated": 0.6551
+  }
+ ]
+}

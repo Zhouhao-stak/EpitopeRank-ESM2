@@ -116,7 +116,7 @@ Implemented in [`training/clinical_fusion.py`](training/clinical_fusion.py):
 
 ## 5. SOTA Benchmarking Across 10 Peer-Reviewed Studies & Zero-Leakage Audit
 
-All raw datasets and per-peptide predictions are open-sourced in [`benchmarks/datasets/`](benchmarks/datasets/) and [`benchmarks/results/`](benchmarks/results/).
+All raw datasets and per-peptide predictions are open-sourced in [`history/benchmarks/datasets/`](history/benchmarks/datasets/) and [`history/benchmarks/results/`](history/benchmarks/results/).
 
 ### 5.1 Full 10-Study SOTA Comparison (`N = 2,136`, including 3 Splicing Neoantigen Studies)
 
@@ -147,7 +147,7 @@ All raw datasets and per-peptide predictions are open-sourced in [`benchmarks/da
 
 ## 6. Broad Validation Across 20 Peer-Reviewed Cohorts (`N=3,260`)
 
-Full summary in [`benchmarks/results/bench20_summary.json`](benchmarks/results/bench20_summary.json):
+Full summary in [`history/benchmarks/results/bench20_summary.json`](history/benchmarks/results/bench20_summary.json):
 - **10 Binary Classification Cohorts (`N=2,595`)**: Sample-weighted AUROC **`0.7257`**.
 - **8 Clinical Vaccine & Viral Positive Cohorts (`N=592`)**: Mean Recall@0.5 **`91.1%`** (Zhang SQ *Nat Biotech* `97.3%`, Ott NeoVax `90.9%`, Sahin BioNTech `85.7%`, Dengue *PNAS* `92.0%`, SARS-CoV-2 *BiB* 2021 `82.9%` vs DeepImmuno `30.5%`).
 
@@ -157,8 +157,8 @@ Full summary in [`benchmarks/results/bench20_summary.json`](benchmarks/results/b
 
 | File | Description |
 |---|---|
-| [`benchmarks/BENCHMARK_REPORT.md`](benchmarks/BENCHMARK_REPORT.md) | 10-study benchmark report (Markdown) |
-| [`benchmarks/EpitopeRank_ESM2_Benchmark_Report.html`](benchmarks/EpitopeRank_ESM2_Benchmark_Report.html) | Interactive 10-study SOTA + dual-engine + zero-leakage HTML report |
+| [`history/benchmarks/BENCHMARK_REPORT.md`](history/benchmarks/BENCHMARK_REPORT.md) | 10-study benchmark report (Markdown) |
+| [`history/benchmarks/EpitopeRank_ESM2_Benchmark_Report.html`](history/benchmarks/EpitopeRank_ESM2_Benchmark_Report.html) | Interactive 10-study SOTA + dual-engine + zero-leakage HTML report |
 | [`docs/reports/ESM2_LoRA_20篇权威论文基准检验报告.html`](docs/reports/ESM2_LoRA_20篇权威论文基准检验报告.html) | Interactive 20-study (`N=3,260`) benchmark HTML report |
 | [`docs/reports/ESM2_LoRA_四代迭代实验报告.html`](docs/reports/ESM2_LoRA_四代迭代实验报告.html) | v1–v4 ablation and iterative engineering HTML report |
 | [`docs/reports/ESM2_LoRA_v4_六大真实论文基准评测报告.html`](docs/reports/ESM2_LoRA_v4_六大真实论文基准评测报告.html) | v4 6-cohort detailed validation HTML report |

@@ -1,0 +1,231 @@
+{
+  "meta": {
+    "timestamp_utc": "2026-12-02T07:58:28+00:00",
+    "git_head": "ce11248",
+    "python_version": "3.11.15",
+    "python_executable": "E:\\SpliceGAIP\\venv\\Scripts\\python.exe",
+    "platform": "Windows-10-10.0.26200-SP0"
+  },
+  "summary": {
+    "total": 19,
+    "passed": 9,
+    "failed": 10,
+    "pass_rate_pct": 47.37,
+    "golden_total": 15,
+    "golden_passed": 5,
+    "perf_total": 4,
+    "perf_passed": 4,
+    "total_duration_ms": 7464.3
+  },
+  "results": [
+    {
+      "id": "G01",
+      "category": "生信核心",
+      "name": "SE (+ strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 14.19,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G02",
+      "category": "生信核心",
+      "name": "RI (- strand) 跨新连接 9-mer 精确生成",
+      "status": "FAIL",
+      "duration_ms": 3.47,
+      "attribution": "实现问题",
+      "expected": "重建 RI:2 并产出 8 条精确 9-mer",
+      "actual": "written=0, skipped=[{'event_id': 'RI:2', 'reason': 'no_reconstructable_orf'}]",
+      "detail": "ORF 重建失败，未产出 CDS 行（strand=-）"
+    },
+    {
+      "id": "G03",
+      "category": "生信核心",
+      "name": "A5SS (+ strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 3.37,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G04",
+      "category": "生信核心",
+      "name": "A3SS (- strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 3.48,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G05",
+      "category": "生信核心",
+      "name": "MXE (+ strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 4.47,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G06",
+      "category": "生信核心",
+      "name": "移码事件连接点下游非跨点新肽 (frameshift_downstream) 检出",
+      "status": "FAIL",
+      "duration_ms": 0.12,
+      "attribution": "实现问题",
+      "expected": "跨点 8 条 + 下游非跨点新肽 5 条且标注 frameshift_downstream",
+      "actual": "跨点命中=True，下游命中 0/5，origin标注=False",
+      "detail": "当前 junction_peptides 仅枚举跨越 junction_nt 的窗口，丢弃移码下游非跨点新肽（或缺失 frameshift_downstream 标注）"
+    },
+    {
+      "id": "G07",
+      "category": "生信核心",
+      "name": "提前终止密码子 (PTC / NMD) 截断准确性",
+      "status": "PASS",
+      "duration_ms": 146.27,
+      "attribution": "-",
+      "expected": "截断蛋白=MAAAACCCCGGGYYYY，9-mer=4条无通读，premature_stop=yes，nmd_risk=candidate/possible",
+      "actual": "protein_len=16，9-mer=4条，no_readthrough=True，premature=yes，nmd_risk=candidate",
+      "detail": "PTC 严格截断、无终止后假肽且 NMD 风险标注正确"
+    },
+    {
+      "id": "G08",
+      "category": "溯源歧义",
+      "name": "同基因多编码转录本异构体歧义标注",
+      "status": "FAIL",
+      "duration_ms": 3.56,
+      "attribution": "实现问题",
+      "expected": "识别 2 个匹配编码转录本并保留多异构体分支或标注 MULTIPLE_TRANSCRIPTS/candidate_transcript_count>=2",
+      "actual": "written_rows=1, ambiguity_annotated=False, provenance_keys=['altered_cds_length', 'event_id', 'frame_status', 'gene_symbol', 'junction_nt', 'reference_cds_length', 'transcript_id']",
+      "detail": "orf_builder._build_one 采纳首个成功转录本后立即 return，静默丢弃第二条匹配编码转录本且无歧义标注"
+    },
+    {
+      "id": "G09",
+      "category": "HLA双轨",
+      "name": "HLA-I 3/4-field 标准化与 HLA-II 双轨隔离",
+      "status": "FAIL",
+      "duration_ms": 0.09,
+      "attribution": "实现问题",
+      "expected": "3/4-field 归一化为 HLA-A*02:01 + HLA-II 解析成功 + I/II 类默认禁混算且可双轨分离",
+      "actual": "3/4-field错误=['HLA-A*02:01:01:01 raised HlaError', 'HLA-A*02:01:01 raised HlaError'], II类错误=无, 混算拒绝=True, 双轨分离=True",
+      "detail": "epitoperank/peptide/hla.py 仅接受严格 2-field HLA-I，拒绝 3-field/4-field 高分辨分型（如 HLA-A*02:01:01:01）"
+    },
+    {
+      "id": "G10",
+      "category": "同源去重",
+      "name": "同源预测器 (IEDB netmhcpan_el-4.1 vs netmhcpan) 防重复计分",
+      "status": "FAIL",
+      "duration_ms": 0.01,
+      "attribution": "实现问题",
+      "expected": "同源预测器 (netmhcpan_el-4.1 与 netmhcpan) 合并去重为 1 条或标注同源依赖组防重复计分",
+      "actual": "输入 2 条同源记录 -> 输出 2 条，同源标记=False",
+      "detail": "dedupe_predictions 仅按 (peptide, allele, method) 精确字符串去重，未归一化同源模型家族导致重复保留"
+    },
+    {
+      "id": "G11",
+      "category": "模型边界",
+      "name": "ESM-2 不支持的 HLA-C/HLA-II 返回显式不支持状态（非 0.0）",
+      "status": "FAIL",
+      "duration_ms": 0.11,
+      "attribution": "实现问题",
+      "expected": "不支持的 HLA-C / HLA-II 不得伪装成 0.0 分，且须写入显式 UNSUPPORTED/NOT_RUN 状态字段",
+      "actual": "非伪装0.0=True，显式不支持状态字段=False，row_keys=['allele', 'best_allele', 'peptide']",
+      "detail": "未伪装 0.0（合规），但缺少显式 esm2_status=UNSUPPORTED 字段，静默留空"
+    },
+    {
+      "id": "G12",
+      "category": "正常背景",
+      "name": "参考蛋白组精确命中 (SELF_HIT) vs 未命中 (NOT_DETECTED_IN_REF)",
+      "status": "FAIL",
+      "duration_ms": 1.95,
+      "attribution": "实现问题",
+      "expected": "命中肽 self_hit=True/novelty=0.0 (SELF_HIT)，未命中肽 self_hit=False 且标注 NOT_DETECTED_IN_REF（禁称确认人体不存在）",
+      "actual": "self_hit=True(present_in_supplied_proteome, novelty=0.0) | novel_hit=False(not_in_supplied_proteome, novelty=1.0)",
+      "detail": "过滤逻辑与保守表述正确（无过宣），但 novelty_status 仍为旧值 'not_in_supplied_proteome' 而非新契约枚举 'NOT_DETECTED_IN_REF'"
+    },
+    {
+      "id": "G13",
+      "category": "离线合规",
+      "name": "离线总闸 EPITOPERANK_OFFLINE_MODE=true 阻断 IEDB/Ensembl/远程预测器",
+      "status": "FAIL",
+      "duration_ms": 6002.76,
+      "attribution": "实现问题",
+      "expected": "EPITOPERANK_OFFLINE_MODE=true 时 IEDB / Ensembl / remote_predictor 外发请求数 == 0",
+      "actual": "拦截到 5 次违规外发尝试: ['urllib:https://tools-cluster-interface.iedb.org/tools_api/mhci/', 'urllib:https://rest.ensembl.org/overlap/region/human/1:1-3500?feature=transcript;feature=cds;content-type=application/json', 'urllib:https://rest.ensembl.org/overlap/region/human/1:1-3500?feature=transcript;feature=cds;content-type=application/json', 'urllib:https://rest.ensembl.org/overlap/region/human/1:1-3500?feature=transcript;feature=cds;content-type=application/json', 'requests:http://127.0.0.1:19999/predict']",
+      "detail": "当前代码尚未实现 EPITOPERANK_OFFLINE_MODE 全局离线阻断总闸，3 条链路均穿透至底层网络调用"
+    },
+    {
+      "id": "G14",
+      "category": "离线合规",
+      "name": "predictor='none' 时禁止绕过触发 remote_predictor",
+      "status": "FAIL",
+      "duration_ms": 91.14,
+      "attribution": "实现问题",
+      "expected": "predictor='none' 时 remote_predictor 调用次数 == 0",
+      "actual": "remote_predictor 触发次数 = 1 (['http://127.0.0.1:19998/predict'])",
+      "detail": "pipeline.py:849 在检查 options.predictor != 'none' 之前无条件调用 apply_remote_predictors()，存在离线模式绕过缺陷"
+    },
+    {
+      "id": "G15",
+      "category": "负向门禁",
+      "name": "故意失败负向门禁 (start > end 非法坐标 + 非法 HLA-Z*99:99 + 评测器自检)",
+      "status": "FAIL",
+      "duration_ms": 3.98,
+      "attribution": "实现问题",
+      "expected": "start>end 坐标被解析器与 ORF 构建器明确拒绝且输出结构化错误原因；HLA-Z*99:99 抛结构化异常；评测器自检生效",
+      "actual": "orf_rejected=True(reason=no_coding_transcript), parser_silent_accept_inverted=True, hla_rejected=True, opts_rejected=True, canary=True",
+      "detail": "orf_builder 与 HLA 校验成功拒绝，但 rmats.py:parse_rmats_file 静默接受了 start>end 倒置坐标并输出了 'chr1:5001-4000' 假事件"
+    },
+    {
+      "id": "P01",
+      "category": "性能基准",
+      "name": "epitoperank.api.app 冷启动导入耗时",
+      "status": "PASS",
+      "duration_ms": 1180.61,
+      "attribution": "-",
+      "expected": "冷启动导入耗时 <= 1500 ms",
+      "actual": "994.96 ms (python=python.exe)",
+      "detail": "独立子进程冷导入 epitoperank.api.app 实测 994.96 ms"
+    },
+    {
+      "id": "P02",
+      "category": "打包体检",
+      "name": ".spec 膨胀依赖排除与 _highspy 过滤静态检查",
+      "status": "PASS",
+      "duration_ms": 0.71,
+      "attribution": "-",
+      "expected": "OneFile/Onedir .spec 均排除 botocore/boto3/gevent/lxml/torch/transformers/pandas 且修复 _highspy 全路径过滤",
+      "actual": "无缺口",
+      "detail": "打包 .spec 依赖排除与二进制过滤合规"
+    },
+    {
+      "id": "P03",
+      "category": "安全门禁",
+      "name": "dist\\.env 敏感文件残留检查",
+      "status": "PASS",
+      "duration_ms": 0.08,
+      "attribution": "-",
+      "expected": "dist/ 目录下不得残留 .env 敏感配置文件",
+      "actual": "未发现 dist/.env 残留",
+      "detail": "dist 目录无 .env 残留"
+    },
+    {
+      "id": "P04",
+      "category": "UI性能",
+      "name": "desktop_ui.py WebView2 网络过滤器解绑检查",
+      "status": "PASS",
+      "duration_ms": 3.93,
+      "attribution": "-",
+      "expected": "desktop_ui.py 定义并至少调用 1 次 _unhook_pywebview_network_filter(window)",
+      "actual": "defined=True, call_count=2, call_lines=[467, 483]",
+      "detail": "_unhook_pywebview_network_filter 已在行 [467, 483] 接线调用"
+    }
+  ]
+}

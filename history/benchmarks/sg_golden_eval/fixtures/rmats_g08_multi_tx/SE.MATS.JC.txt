@@ -1,0 +1,2 @@
+ID	GeneID	geneSymbol	chr	strand	exonStart_0base	exonEnd	upstreamES	upstreamEE	downstreamES	downstreamEE	IJC_SAMPLE_1	SJC_SAMPLE_1	IJC_SAMPLE_2	SJC_SAMPLE_2	IncFormLen	SkipFormLen	PValue	FDR	IncLevel1	IncLevel2	IncLevelDifference
+8	ENSG00000900008	GENE_MULTI_TX	chr1	+	1774	1804	1652	1688	1829	1865	10,12	45,48	50,55	6,8	120	90	1e-5	0.002	0.18,0.20	0.89,0.87	-0.69

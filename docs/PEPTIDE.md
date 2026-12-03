@@ -18,6 +18,7 @@
 | 理化性质 | 分子量、pI、pH 7 净电荷、GRAVY、芳香性、脂肪族指数、疏水比例、Shannon 熵、低复杂度、P2/PΩ 锚定位 | 否 |
 | HLA 解析与校验 | 两字段等位基因名、MHC 类别、部分超型映射、常用 panel | 否 |
 | 自身/novelty 过滤 | 与用户提供的正常蛋白 FASTA 做**精确子串**匹配 | 否 |
+| 正常 HLA 配体组过滤 | 与外部正常组织 HLA 配体组参考表（TSV/CSV）精确匹配，输出组织 / HLA / 来源溯源，与 GTEx 表达层构成双重过滤 | 否 |
 | MHC-I 结合 | IEDB `mhci`（默认 NetMHCpan-4.1 EL） | 是 |
 | MHC-II 结合 | IEDB `mhcii`（默认 NetMHCIIpan-4.1 EL），使用含侧翼的窗口 | 是 |
 | MHC-I 加工 | IEDB `processing`（蛋白酶体 + TAP + MHC） | 是 |
@@ -27,7 +28,8 @@
 | 综合排序 | 5 个分量加权 + 证据分层 A/B/C/D | 否 |
 
 **不做**：FASTQ/BAM 事件发现、从坐标重建 ORF、NMD 判定、正常组织表达过滤、HLA 分型、
-免疫肽组质谱验证、T 细胞实验。HLA 分型必须由 WES/WGS/RNA-seq 上游提供。
+免疫肽组质谱鉴定本身（只消费外部参考库，不跑质谱流程）、T 细胞实验。HLA 分型必须由
+WES/WGS/RNA-seq 上游提供。
 
 ---
 
@@ -171,6 +173,87 @@ IEDB processing 服务在“FASTA 批量 + 多个长度”组合下会返回 HTT
 
 **未提供 FASTA 时 novelty 状态是 `not_evaluated`，评分时不会把“缺失”当作“新”**（见第 6 节）。
 “没命中”只说明不在你提供的序列里，不能证明肿瘤特异。
+
+### 5.1 正常 HLA 配体组过滤（呈递层，与 GTEx 构成双重过滤）
+
+自身蛋白 FASTA 只回答「这条序列在不在正常蛋白组里」，回答不了「它是否真的被正常组织的
+HLA 摆到了细胞表面」。`epitoperank/peptide/immunopeptidome.py` 消费外部**正常组织 HLA
+配体组**参考表（HLA Ligand Atlas、IEDB 洗脱配体、MaNeo 肿瘤-正常表位图谱等），补上呈递层证据：
+
+| 参数 | 说明 |
+| --- | --- |
+| `ligandome_tables` | 参考表路径列表（TSV/CSV）；列名支持 `peptide`/`sequence`/`pep`/`epitope`/`ligand` 等别名，`hla`/`allele`、`tissue`/`organ` 同理 |
+| `ligandome_mode` | `any_allele`（默认：任意 HLA 命中即算正常组织呈递，更保守）或 `same_allele`（要求与候选 HLA 一致，更精确但依赖分型质量） |
+
+输出列：
+
+| 列 | 含义 |
+| --- | --- |
+| `immunopeptidome_status` | `self_presented` / `not_observed` / `no_reference` / `indeterminate` |
+| `immunopeptidome_hit` | 是否命中参考库 |
+| `immunopeptidome_hla` / `_tissues` / `_sources` | 命中的 HLA、组织与数据来源 |
+| `immunopeptidome_evidence` | 命中记录条数 |
+
+与 GTEx 表达层合成双重判定（`dual_layer_filter`）：
+
+| 表达层（GTEx） | 呈递层（正常配体组） | 结论 |
+| --- | --- | --- |
+| 命中 | 命中 | `excluded_dual`：既表达又被呈递，优先剔除 |
+| 未命中 | 命中 | `excluded_presented`：正常组织确实呈递，视为自身抗原 |
+| 命中 | 未命中 | `excluded_expressed`：正常组织表达但未见呈递，降级 |
+| 未命中 | 未命中 | `retained`：保留 |
+| 未提供配体组参考库 | — | `unassessed`：未评估，不冒充通过 |
+
+三条必须守住的边界，写进代码与报告：
+
+1. **没查 ≠ 没问题**：未提供参考表时状态为 `no_reference`，判定为 `unassessed`，绝不默认放行；
+2. **缺分型不算命中**：`same_allele` 模式下候选没有 HLA 分型时给 `indeterminate`；
+3. **未观测 ≠ 未呈递**：参考库只覆盖被质谱检出过的肽，低丰度、疏水、离子化差的肽系统性缺失，
+   未命中只能说明"这批数据里没看到"。
+
+> 数据源与许可：清单见 `immunopeptidome.RECOMMENDED_SOURCES`（含覆盖度与许可提示）。
+> 随服务包再分发 HLA Ligand Atlas / IEDB 数据前需法务确认，代码本身不内置任何数据文件。
+
+### 5.2 云端预测器网关（把本地工具变成远程调用）
+
+现实是：除 IEDB 外，这些工具**没有稳定的公共 REST 接口**——DTU 系只提供网页表单，
+PRIME / DeepImmuno / HLAthena 只有网页提交，MHCflurry / pVACtools / NeoFox 是本地包，
+DTU 二进制还禁止再分发。所以"全部走云端"的正确形态是：**在自己的推理服务器上包一层
+统一契约的 HTTP 服务**，平台只认契约、不认实现。
+
+平台侧网关：`epitoperank/peptide/remote_predictor.py`
+
+```bash
+# 方式一：一次配多个工具
+EPITOPERANK_REMOTE_PREDICTORS='{"netchop":{"url":"https://host/predict","api_key":"k"}}'
+# 方式二：单工具
+EPITOPERANK_REMOTE_NETCHOP_URL=https://host/predict
+EPITOPERANK_REMOTE_NETCHOP_API_KEY=k
+```
+
+服务端契约（任何语言都能实现，模板见 `deploy/predictor_service_template.py`）：
+
+```
+POST {url}
+headers: X-API-Key
+body:    {"tool":"netchop","peptides":["SIINFEKL"],"alleles":["HLA-A*02:01"],"mhc_class":1}
+200:     {"predictions":[{"peptide":"SIINFEKL","score":0.93,"percentile_rank":0.8}]}
+```
+
+行为约定（与平台"缺证据就降级"一致）：
+
+- 未配置该工具 → 返回空列表，流水线照常走，不报错；
+- 超时 / 非 200 / 非 JSON → 返回空列表并写告警，**绝不伪造分数**；
+- 支持 `predictions` 与 `results` 两种字段名；
+- 返回记录会被补成与 IEDB 一致的字段（`peptide` / `allele` / `mhc_class` / `method` /
+  `method_label` / `score` / `percentile_rank` / `source="remote:<tool>"`）。
+
+体检工具：
+
+```bash
+python scripts/check_predictors.py            # 逐条看 20 个软件在本机/云端的就绪状态
+python scripts/check_predictors.py --json     # 机器可读，供 CI 或界面展示
+```
 
 ---
 

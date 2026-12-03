@@ -90,7 +90,7 @@ scripts/windows/build.bat
 
 构建前确认：
 - [ ] 代码已提交到Git
-- [ ] 运行过测试（`pytest tests/`）
+- [ ] 运行过测试（`pytest history/tests/`）
 - [ ] UI显示正常（无透明遮罩、无渐变色）
 - [ ] `.env.example` 文件存在
 

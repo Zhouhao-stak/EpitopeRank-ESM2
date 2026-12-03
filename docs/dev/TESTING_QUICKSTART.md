@@ -7,7 +7,7 @@
 pip install -r requirements-dev.txt
 
 # 运行全部测试（单元 + API 集成）
-pytest tests/unit tests/integration -v
+pytest history/tests/unit history/tests/integration -v
 
 # 查看覆盖率报告
 pytest --cov=epitoperank --cov-report=html
@@ -18,8 +18,8 @@ start htmlcov\index.html  # Windows
 
 | 任务 | 命令 |
 |------|------|
-| 运行单个测试文件 | `pytest tests/unit/test_schema.py` |
-| 运行特定测试函数 | `pytest tests/unit/test_schema.py::TestStandardEvent::test_create_minimal_event` |
+| 运行单个测试文件 | `pytest history/tests/unit/test_schema.py` |
+| 运行特定测试函数 | `pytest history/tests/unit/test_schema.py::TestStandardEvent::test_create_minimal_event` |
 | 快速模式（无覆盖率） | `pytest --no-cov` |
 | 详细输出 | `pytest -v` |
 | 只看失败的测试 | `pytest --lf` |

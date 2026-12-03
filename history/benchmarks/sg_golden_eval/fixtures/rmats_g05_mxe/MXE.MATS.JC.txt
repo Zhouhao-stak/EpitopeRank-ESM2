@@ -1,0 +1,2 @@
+ID	GeneID	geneSymbol	chr	strand	1stExonStart_0base	1stExonEnd	2ndExonStart_0base	2ndExonEnd	upstreamES	upstreamEE	downstreamES	downstreamEE	IJC_SAMPLE_1	SJC_SAMPLE_1	IJC_SAMPLE_2	SJC_SAMPLE_2	IncFormLen	SkipFormLen	PValue	FDR	IncLevel1	IncLevel2	IncLevelDifference
+5	ENSG00000900005	GENE_MXE_POS	chr1	+	1095	1125	1155	1185	1029	1065	1215	1251	10,12	48,50	50,54	8,7	120	120	1e-6	0.001	0.17,0.19	0.86,0.88	-0.69

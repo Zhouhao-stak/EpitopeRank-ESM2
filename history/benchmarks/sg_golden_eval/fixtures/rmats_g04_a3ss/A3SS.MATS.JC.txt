@@ -1,0 +1,2 @@
+ID	GeneID	geneSymbol	chr	strand	longExonStart_0base	longExonEnd	shortES	shortEE	flankingES	flankingEE	IJC_SAMPLE_1	SJC_SAMPLE_1	IJC_SAMPLE_2	SJC_SAMPLE_2	IncFormLen	SkipFormLen	PValue	FDR	IncLevel1	IncLevel2	IncLevelDifference
+4	ENSG00000900004	GENE_A3SS_NEG	chr1	-	805	853	805	841	893	929	12,13	40,44	52,50	6,7	112	100	3e-5	0.004	0.21,0.20	0.88,0.87	-0.67

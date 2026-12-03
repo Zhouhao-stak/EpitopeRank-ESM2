@@ -1,0 +1,2 @@
+ID	GeneID	geneSymbol	chr	strand	longExonStart_0base	longExonEnd	shortES	shortEE	flankingES	flankingEE	IJC_SAMPLE_1	SJC_SAMPLE_1	IJC_SAMPLE_2	SJC_SAMPLE_2	IncFormLen	SkipFormLen	PValue	FDR	IncLevel1	IncLevel2	IncLevelDifference
+3	ENSG00000900003	GENE_A5SS_POS	chr1	+	581	629	581	617	669	705	15,14	45,48	55,58	8,9	112	100	2e-5	0.003	0.22,0.20	0.86,0.85	-0.65

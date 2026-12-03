@@ -5,7 +5,7 @@ This document describes the testing infrastructure and how to run tests for Epit
 ## Test Structure
 
 ```
-tests/
+history/tests/
 ├── unit/                    # Unit tests (fast, isolated)
 │   ├── test_schema.py      # Splicing schema tests
 │   ├── test_statistics.py  # Statistical analysis tests
@@ -34,7 +34,7 @@ pip install -r requirements-dev.txt
 pytest
 
 # Run only unit tests
-pytest tests/unit/
+pytest history/tests/unit/
 
 # Run with coverage report
 pytest --cov=epitoperank --cov-report=html
@@ -48,10 +48,10 @@ start htmlcov\index.html  # Windows
 
 ```bash
 # Run specific test file
-pytest tests/unit/test_schema.py
+pytest history/tests/unit/test_schema.py
 
 # Run specific test function
-pytest tests/unit/test_schema.py::TestStandardEvent::test_create_minimal_event
+pytest history/tests/unit/test_schema.py::TestStandardEvent::test_create_minimal_event
 
 # Run tests matching a pattern
 pytest -k "statistics"
@@ -68,19 +68,19 @@ pytest -m "not slow"
 
 ## Test Categories
 
-### Unit Tests (`tests/unit/`)
+### Unit Tests (`history/tests/unit/`)
 - **Purpose**: Test individual functions and classes in isolation
 - **Speed**: Fast (< 1 second per test)
 - **Dependencies**: Minimal (no network, no database)
 - **Coverage Target**: 80%+
 
-### Integration Tests (`tests/integration/`)
+### Integration Tests (`history/tests/integration/`)
 - **Purpose**: Test component interactions (API + database)
 - **Speed**: Medium (1-5 seconds per test)
 - **Dependencies**: May require test database
 - **Coverage Target**: 60%+
 
-### End-to-End Tests (`tests/e2e/`)
+### End-to-End Tests (`history/tests/e2e/`)
 - **Purpose**: Test complete workflows from input to output
 - **Speed**: Slow (> 5 seconds per test)
 - **Dependencies**: Full environment setup

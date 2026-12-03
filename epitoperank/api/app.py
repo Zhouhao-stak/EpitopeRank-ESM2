@@ -20,16 +20,34 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
 from epitoperank import __version__
-from epitoperank.analysis import extra_figures, visualization
 from epitoperank.config import ensure_runtime_dirs, load_prepared_settings
-from epitoperank.interface.web_ui import render as render_web_ui
-from epitoperank.pipeline import list_projects, project_status, run_analysis
 from epitoperank.observability import (
     configure_logging,
     new_request_id,
     reset_request_id,
     set_request_id,
 )
+
+
+def list_projects(*args: Any, **kwargs: Any) -> Any:
+    """按需懒导入 epitoperank.pipeline.list_projects，避免拖慢后端冷启动。"""
+    from epitoperank.pipeline import list_projects as _list_projects
+
+    return _list_projects(*args, **kwargs)
+
+
+def project_status(*args: Any, **kwargs: Any) -> Any:
+    """按需懒导入 epitoperank.pipeline.project_status，避免拖慢后端冷启动。"""
+    from epitoperank.pipeline import project_status as _project_status
+
+    return _project_status(*args, **kwargs)
+
+
+def run_analysis(*args: Any, **kwargs: Any) -> Any:
+    """按需懒导入 epitoperank.pipeline.run_analysis，避免拖慢后端冷启动。"""
+    from epitoperank.pipeline import run_analysis as _run_analysis
+
+    return _run_analysis(*args, **kwargs)
 
 #: 版本号以包内 __version__ 为唯一来源，避免与 Release tag 漂移
 API_VERSION = __version__
@@ -197,35 +215,97 @@ def _require_local_client(request: Request) -> None:
         raise HTTPException(status_code=403, detail="该接口仅允许本机直连访问")
 
 
+def _load_local_env_fast() -> None:
+    """轻量读取本地 .env / 配置大模型.env 到 os.environ（不覆盖已有变量）。
+
+    避免在 create_app() 冷启动阶段 import epitoperank.llm.envfile（会触发
+    epitoperank.llm.__init__ 加载 autogen_core，带来 ~320ms 额外开销）。
+    """
+    dirs: list[Path] = []
+    if getattr(sys, "frozen", False):
+        dirs.append(Path(sys.executable).resolve().parent)
+    dirs.append(Path.cwd())
+    if not getattr(sys, "frozen", False):
+        dirs.append(Path(__file__).resolve().parents[2])
+    seen: set[Path] = set()
+    merged: dict[str, str] = {}
+    for directory in dirs:
+        try:
+            resolved = directory.resolve()
+        except OSError:
+            continue
+        if resolved in seen:
+            continue
+        seen.add(resolved)
+        for name in (".env", "配置大模型.env"):
+            path = resolved / name
+            if not path.is_file():
+                continue
+            try:
+                text = path.read_text(encoding="utf-8-sig")
+            except OSError:
+                continue
+            for line in text.splitlines():
+                stripped = line.strip()
+                if not stripped or stripped.startswith("#") or "=" not in stripped:
+                    continue
+                key, _, value = stripped.partition("=")
+                k = key.strip()
+                v = value.strip().strip('"').strip("'")
+                if k and v and not merged.get(k):
+                    merged[k] = v
+    for key, value in merged.items():
+        os.environ.setdefault(key, value)
+
+
 def create_app() -> FastAPI:
     """创建并装配 EpitopeRank FastAPI 应用实例，挂载所有业务路由与安全中间件。"""
     # Load .env file so API keys are available in environment variables
-    from epitoperank.llm.envfile import load_env_values
-    load_env_values()
+    _load_local_env_fast()
 
     app = FastAPI(title="EpitopeRank API", version=API_VERSION)
     settings, storage_warnings = load_prepared_settings()
     ensure_runtime_dirs(settings)
 
     # Merge any pre-0.2 runtime directory (system temp dir or the folder next
-    # to the executable) into the stable per-user root. Without this, projects
-    # analysed by an older build would silently disappear from the UI.
-    storage_migration: dict[str, Any] = {"migrated_from": []}
-    if not os.getenv("EPITOPERANK_RUNTIME_ROOT", "").strip():
-        try:
-            from epitoperank.storage import migrate_legacy_storage
+    # to the executable) into the stable per-user root. Start the migration in
+    # parallel with the window; project/storage requests still wait for it.
+    storage_migration: dict[str, Any] = {"migrated_from": [], "status": "pending"}
+    migration_lock = threading.Lock()
+    migration_done = False
+    # 中文维护说明：确保 _ensure_legacy_migration；输入参数：无显式参数；具体约束见函数体及原有文档。
+    def _ensure_legacy_migration() -> dict[str, Any]:
+        nonlocal migration_done
+        if migration_done:
+            return storage_migration
+        with migration_lock:
+            if migration_done:
+                return storage_migration
+            if not os.getenv("EPITOPERANK_RUNTIME_ROOT", "").strip():
+                try:
+                    from epitoperank.storage import migrate_legacy_storage
 
-            storage_migration = migrate_legacy_storage(
-                settings.paths.runtime_root, logger=logger.info
-            )
-            if storage_migration.get("migrated_from"):
-                logger.warning(
-                    "Merged legacy runtime storage into %s (sources: %s)",
-                    settings.paths.runtime_root,
-                    ", ".join(storage_migration["migrated_from"]),
-                )
-        except Exception as error:  # noqa: BLE001 - never block boot
-            logger.warning("Legacy storage migration skipped: %s", error)
+                    migrated = migrate_legacy_storage(
+                        settings.paths.runtime_root, logger=logger.info
+                    )
+                    storage_migration.clear()
+                    storage_migration.update(migrated)
+                    storage_migration["status"] = "completed"
+                    if storage_migration.get("migrated_from"):
+                        logger.warning(
+                            "Merged legacy runtime storage into %s (sources: %s)",
+                            settings.paths.runtime_root,
+                            ", ".join(storage_migration["migrated_from"]),
+                        )
+                except Exception as error:  # noqa: BLE001 - never block boot
+                    storage_migration["status"] = "skipped"
+                    logger.warning("Legacy storage migration skipped: %s", error)
+            else:
+                storage_migration["status"] = "skipped"
+            migration_done = True
+            return storage_migration
+
+    threading.Thread(target=_ensure_legacy_migration, name="storage-migration", daemon=True).start()
 
     log_path = os.getenv("EPITOPERANK_LOG_FILE") or (
         settings.paths.runtime_root / "logs" / "epitoperank.log"
@@ -243,14 +323,16 @@ def create_app() -> FastAPI:
     # 中文备注：HTTP 接口：GET /（参数：无）
     def index() -> Any:
         """Serve the browser UI (what the desktop exe opens automatically)."""
-        return render_web_ui(f"EpitopeRank v{API_VERSION}")
+        from epitoperank.interface.web_ui import render as render_web_ui
 
+        return render_web_ui(f"EpitopeRank v{API_VERSION}")
+    # 中文维护说明：处理 traditional_chinese_converter；输入参数：无显式参数；具体约束见函数体及原有文档。
     @app.get("/assets/opencc-cn2t.js", include_in_schema=False)
     def traditional_chinese_converter() -> FileResponse:
         """Serve the bundled, offline Chinese script converter."""
         converter = Path(__file__).resolve().parent.parent / "interface" / "opencc-cn2t.js"
         return FileResponse(converter, media_type="application/javascript")
-
+    # 中文维护说明：处理 brand_logo；输入参数：无显式参数；具体约束见函数体及原有文档。
     @app.get("/assets/logo.png", include_in_schema=False)
     def brand_logo() -> FileResponse:
         """Serve the bundled high-resolution EpitopeRank-ESM2 emblem."""
@@ -457,6 +539,7 @@ def create_app() -> FastAPI:
     @app.get("/api/projects")
     def projects() -> dict[str, Any]:
         """列出全部项目（纯读库，供首页项目列表使用）。"""
+        _ensure_legacy_migration()
         return {"projects": list_projects(settings)}
 
     @app.get("/api/storage")
@@ -466,15 +549,17 @@ def create_app() -> FastAPI:
         _require_local_client(request)
         from epitoperank.storage import storage_info
 
+        migration_info = _ensure_legacy_migration()
         info = storage_info(settings.paths.runtime_root)
         info["memory_db"] = str(settings.paths.memory_db)
         info["literature_db"] = str(settings.paths.literature_db)
-        info["migration"] = storage_migration
+        info["migration"] = migration_info
         return info
 
     @app.get("/api/status/{project_id}")
     def status(project_id: str) -> dict[str, Any]:
         """返回某项目的分析状态汇总（读库）；项目不存在时返回 404。"""
+        _ensure_legacy_migration()
         payload = project_status(project_id, settings)
         if payload is None:
             raise HTTPException(status_code=404, detail=f"Project {project_id} not found")
@@ -610,30 +695,6 @@ def create_app() -> FastAPI:
         if archive is None:
             raise HTTPException(status_code=404, detail="打包失败：成果文件夹不存在")
         return {"ok": True, "path": str(archive), "size_mb": round(archive.stat().st_size / 1048576, 2)}
-
-    @app.post("/api/projects/{project_id}/upload")
-    # 中文备注：HTTP 接口：POST /api/projects/{project_id}/upload（参数：project_id）
-    def upload_project(project_id: str) -> dict[str, Any]:
-        """Push the project's bundle to the configured cloud endpoint."""
-        from epitoperank.results_export import (
-            cloud_upload_target,
-            package_bundle,
-            upload_bundle,
-        )
-
-        url, _token = cloud_upload_target()
-        if not url:
-            raise HTTPException(
-                status_code=400,
-                detail="还没有配置云端地址（环境变量 EPITOPERANK_CLOUD_URL）",
-            )
-        archive = package_bundle(_bundle_dir_for(project_id))
-        if archive is None:
-            raise HTTPException(status_code=404, detail="打包失败：成果文件夹不存在")
-        result = upload_bundle(archive)
-        if not result.get("ok"):
-            raise HTTPException(status_code=502, detail=f"上传失败：{result.get('detail')}")
-        return {"ok": True, "archive": str(archive), "cloud": result.get("detail", "")}
 
     @app.post("/api/analyze")
     def analyze(payload: dict[str, Any]) -> dict[str, Any]:
@@ -836,14 +897,29 @@ def create_app() -> FastAPI:
                 }
             fasta_files: list[str] = []
             seen_fastas: set[str] = set()
+            ligandome_files: list[str] = []
+            seen_ligandomes: set[str] = set()
+            ligandome_cols = {'peptide', 'sequence', 'pep', 'epitope', 'ligand'}
             for root in roots:
                 if not root.is_dir():
                     continue
                 for entry in sorted(root.iterdir()):
-                    if (entry.is_file() and entry.suffix.lower() in {'.fa', '.fasta', '.faa'}
-                            and entry.name not in seen_fastas):
+                    if not entry.is_file():
+                        continue
+                    suffix = entry.suffix.lower()
+                    if suffix in {'.fa', '.fasta', '.faa'} and entry.name not in seen_fastas:
                         seen_fastas.add(entry.name)
                         fasta_files.append(entry.name)
+                    elif suffix in {'.tsv', '.csv', '.txt'} and entry.name not in seen_ligandomes:
+                        try:
+                            with entry.open('rb') as handle:
+                                first_line = handle.readline(4096).decode('utf-8-sig', errors='replace')
+                            cols = {c.strip().lower().strip('"') for c in re.split(r'[\t,;]', first_line)}
+                            if cols & ligandome_cols:
+                                seen_ligandomes.add(entry.name)
+                                ligandome_files.append(entry.name)
+                        except OSError:
+                            continue
             return {'project_name': project['project'].get('name') or project_id,
                     'event_count': event_count,
                     'cds_status': 'available' if candidates else 'missing',
@@ -855,6 +931,7 @@ def create_app() -> FastAPI:
                     'cds_partial': [{'name': item['name'], 'missing': item['missing'],
                                      'reason': item['reason']} for item in partial[:5]],
                     'fasta_files': fasta_files,
+                    'ligandome_files': ligandome_files,
                     'field_labels': CDS_FIELD_LABELS,
                     'required_fields': list(CDS_FIELDS),
                     'rmats_files': [table.name for root in roots
@@ -1063,7 +1140,7 @@ def create_app() -> FastAPI:
         ``local`` 用本地 GTF + FASTA，路径必须落在允许目录内。
         """
         from epitoperank.splicing.orf_builder import (
-            EnsemblReference, LocalReference, build_orf_table)
+            LocalReference, build_orf_table, choose_reference_provider)
 
         project_id = str(payload.get('project_id') or '').strip()
         if project_id:
@@ -1071,8 +1148,8 @@ def create_app() -> FastAPI:
         else:
             directory = _ingest_input_dir(str(payload.get('input_dir', '')))
             roots = [directory]
-        source = str(payload.get('source') or 'ensembl').strip().lower()
-        if source == 'local':
+        source = str(payload.get('source') or 'auto').strip().lower()
+        if source == 'local' or (source == 'auto' and payload.get('gtf') and payload.get('fasta')):
             # 中文备注：Web 接口：辅助处理参考表（参数：value）
             def _reference(value: Any) -> Path:
                 raw = str(value or '').strip()
@@ -1088,10 +1165,16 @@ def create_app() -> FastAPI:
 
             provider = LocalReference(_reference(payload.get('gtf')),
                                       _reference(payload.get('fasta')))
-        elif source == 'ensembl':
-            provider = EnsemblReference(cache_dir=settings.paths.runtime_root / 'orf_cache')
+        elif source in {'auto', 'ensembl'}:
+            try:
+                provider = choose_reference_provider(
+                    source=source,
+                    cache_dir=settings.paths.runtime_root / 'orf_cache',
+                )
+            except (ValueError, OSError, RuntimeError) as error:
+                raise HTTPException(status_code=422, detail=str(error)) from error
         else:
-            raise HTTPException(status_code=422, detail='source 只能是 ensembl 或 local')
+            raise HTTPException(status_code=422, detail='source 只能是 auto、ensembl 或 local')
 
         # 中文备注：Web 接口：辅助处理bounded（参数：key、default、low、high）
         def _bounded(key: str, default: int, low: int, high: int) -> int:
@@ -1274,11 +1357,11 @@ def create_app() -> FastAPI:
         if not alleles:
             raise HTTPException(status_code=422, detail="alleles must be a non-empty list")
         mhc_class = str(payload.get("mhc_class") or "class1")
-        predictor = str(payload.get("predictor") or "iedb")
+        predictor = str(payload.get("predictor") or "auto_local")
         if mhc_class not in {"class1", "class2", "both"}:
             raise HTTPException(status_code=422, detail="mhc_class must be class1, class2 or both")
-        if predictor not in {"iedb", "local", "auto", "none"}:
-            raise HTTPException(status_code=422, detail="predictor must be iedb, local, auto or none")
+        if predictor not in {"auto_local", "iedb", "local", "auto", "none"}:
+            raise HTTPException(status_code=422, detail="predictor must be auto_local, local, auto, iedb or none")
         processing = bool(payload.get("processing", True))
         lookup_epitopes = bool(payload.get("lookup_epitopes", False))
 
@@ -1354,16 +1437,60 @@ def create_app() -> FastAPI:
         })
         return {"saved": name, "fasta_files": fasta_files}
 
+    @app.post("/api/peptide/ligandome-upload")
+    # 中文备注：HTTP 接口：POST /api/peptide/ligandome-upload（参数：project_id、file）
+    async def peptide_ligandome_upload(
+        project_id: Annotated[str, Form()],
+        file: Annotated[UploadFile, File()],
+    ) -> dict[str, Any]:
+        """上传正常组织 HLA 配体组参考表（TSV/CSV），用于呈递层过滤。
+
+        只做表头预检（必须含 peptide/sequence/pep/epitope/ligand 之一），
+        真实解析交给 `epitoperank.peptide.immunopeptidome.load_ligand_table`，
+        避免把"看起来像表但解析不出记录"的文件放进运行链路。
+        """
+        directory, roots = _project_input_dirs(str(project_id or "").strip())
+        name = Path(file.filename or "").name
+        if not name:
+            raise HTTPException(status_code=400, detail="请选择配体组参考表文件")
+        if Path(name).suffix.lower() not in {".tsv", ".csv", ".txt"}:
+            raise HTTPException(status_code=422, detail="配体组参考表需为 .tsv / .csv / .txt 格式")
+        content = await file.read()
+        if not content:
+            raise HTTPException(status_code=422, detail=f"{name} 是空文件")
+        max_bytes = 128 * 1024 * 1024
+        if len(content) > max_bytes:
+            raise HTTPException(status_code=413, detail=f"{name} 超过 128 MB 上限")
+        header = content.splitlines()[0].decode("utf-8-sig", errors="replace")
+        columns = {column.strip().lower().strip('"') for column in re.split(r"[\t,;]", header)}
+        if not columns & {"peptide", "sequence", "pep", "epitope", "ligand"}:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "表头缺少肽段列（需要 peptide / sequence / pep / epitope / ligand 之一），"
+                    f"当前表头：{sorted(columns)[:8]}"
+                ),
+            )
+        target = directory / name
+        target.write_bytes(content)
+        ligandome_files = sorted({
+            entry.name
+            for root in roots if root.is_dir()
+            for entry in root.iterdir()
+            if entry.is_file() and entry.suffix.lower() in {".tsv", ".csv", ".txt"}
+        })
+        return {"saved": name, "ligandome_files": ligandome_files}
+
     _peptide_jobs: dict[str, dict[str, Any]] = {}
     _peptide_jobs_lock = threading.Lock()
-
+    # 中文维护说明：执行 _execute_peptide_run；输入参数：payload、progress_hook；具体约束见函数体及原有文档。
     def _execute_peptide_run(
         payload: dict[str, Any],
         progress_hook: Any = None,
     ) -> dict[str, Any]:
         """Shared implementation for synchronous /api/peptide/run and async job API."""
         from epitoperank.peptide import PeptideOptions, run as run_peptides
-
+        # 中文维护说明：处理 _report；输入参数：pct、msg；具体约束见函数体及原有文档。
         def _report(pct: int, msg: str) -> None:
             if progress_hook is not None:
                 progress_hook(max(1, min(99, int(pct))), msg)
@@ -1419,10 +1546,11 @@ def create_app() -> FastAPI:
             """按需自动重建 ORF，使前端一键筛选不再拆成手动多步。"""
             nonlocal orf_summary
             from epitoperank.splicing.orf_builder import (
-                EnsemblReference, LocalReference, build_orf_table)
+                LocalReference, build_orf_table, choose_reference_provider)
 
-            orf_source = str(payload.get("orf_source") or "ensembl").strip().lower()
-            if orf_source == "local":
+            orf_source = str(payload.get("orf_source") or "auto").strip().lower()
+            if orf_source == "local" or (orf_source == "auto" and payload.get("orf_gtf") and payload.get("orf_fasta")):
+                # 中文维护说明：处理 _ref；输入参数：value；具体约束见函数体及原有文档。
                 def _ref(value: Any) -> Path:
                     raw = str(value or "").strip()
                     if not raw:
@@ -1434,10 +1562,16 @@ def create_app() -> FastAPI:
                         raise HTTPException(status_code=422, detail=f"参考文件不在允许目录内：{raw}")
                     return p
                 provider = LocalReference(_ref(payload.get("orf_gtf")), _ref(payload.get("orf_fasta")))
-            elif orf_source == "ensembl":
-                provider = EnsemblReference(cache_dir=settings.paths.runtime_root / "orf_cache")
+            elif orf_source in {"auto", "ensembl"}:
+                try:
+                    provider = choose_reference_provider(
+                        source=orf_source,
+                        cache_dir=settings.paths.runtime_root / "orf_cache",
+                    )
+                except (ValueError, OSError, RuntimeError) as error:
+                    raise HTTPException(status_code=422, detail=str(error)) from error
             else:
-                raise HTTPException(status_code=422, detail="orf_source 只能是 ensembl 或 local")
+                raise HTTPException(status_code=422, detail="orf_source 只能是 auto、ensembl 或 local")
 
             try:
                 max_events = max(1, min(200, int(payload.get("orf_max_events") or 20)))
@@ -1454,7 +1588,7 @@ def create_app() -> FastAPI:
 
             out_name = "splice_orfs_selected.tsv" if orf_event_ids else "splice_orfs.tsv"
             out_path = directory / out_name
-
+            # 中文维护说明：处理 _orf_cb；输入参数：done、total、label；具体约束见函数体及原有文档。
             def _orf_cb(done: int, total: int, label: str) -> None:
                 frac = (done / max(1, total))
                 _report(int(5 + frac * 35), f"[1/3] 自动重建跨连接点 ORF：{label}")
@@ -1522,16 +1656,26 @@ def create_app() -> FastAPI:
         if not isinstance(raw_fastas, list):
             raise HTTPException(status_code=422, detail="self_fastas 必须为路径列表")
         self_fastas = [str(input_file(item, "self_fastas")) for item in raw_fastas]
+        # 正常组织 HLA 配体组参考表（呈递层过滤），与 GTEx 表达层构成双重生物学过滤。
+        raw_ligandome = payload.get("ligandome_tables") or []
+        if not isinstance(raw_ligandome, list):
+            raise HTTPException(status_code=422, detail="ligandome_tables 必须为路径列表")
+        ligandome_tables = [str(input_file(item, "ligandome_tables")) for item in raw_ligandome]
+        ligandome_mode = str(payload.get("ligandome_mode") or "any_allele")
+        if ligandome_mode not in {"any_allele", "same_allele"}:
+            raise HTTPException(
+                status_code=422, detail="ligandome_mode 必须为 any_allele 或 same_allele"
+            )
         raw_alleles = payload.get("alleles") or []
         if not isinstance(raw_alleles, list):
             raise HTTPException(status_code=422, detail="alleles 必须为列表")
         alleles = [str(item).strip() for item in raw_alleles if str(item).strip()]
         mhc_class = str(payload.get("mhc_class") or "both")
-        predictor = str(payload.get("predictor") or "iedb")
+        predictor = str(payload.get("predictor") or "auto_local")
         if mhc_class not in {"class1", "class2", "both"}:
             raise HTTPException(status_code=422, detail="mhc_class 必须为 class1、class2 或 both")
-        if predictor not in {"iedb", "local", "auto", "none"}:
-            raise HTTPException(status_code=422, detail="predictor 必须为 iedb、local、auto 或 none")
+        if predictor not in {"auto_local", "iedb", "local", "auto", "none"}:
+            raise HTTPException(status_code=422, detail="predictor 必须为 auto_local、local、auto、iedb 或 none")
         try:
             class2_window = int(payload.get("class2_window") or 15)
         except (TypeError, ValueError):
@@ -1546,12 +1690,15 @@ def create_app() -> FastAPI:
             predictor=predictor,
             processing=bool(payload.get("processing", True)),
             self_fastas=self_fastas,
+            ligandome_tables=ligandome_tables,
+            ligandome_mode=ligandome_mode,
             class2_window=class2_window,
             max_predictions=max_predictions,
             lookup_epitopes=bool(payload.get("lookup_epitopes", False)),
         )
         results_base = settings.paths.runtime_root / "projects" / project_id if project_id else directory
         col_map = _mapping_for(cds_path, payload.get("column_map"), roots) if cds_path is not None else None
+        # 中文维护说明：处理 _pipe_cb；输入参数：stage、done、total、msg；具体约束见函数体及原有文档。
         def _pipe_cb(stage: str, done: int, total: int, msg: str) -> None:
             if stage == "candidates":
                 _report(42, f"[2/3] {msg}")
@@ -1579,12 +1726,12 @@ def create_app() -> FastAPI:
         if orf_summary is not None:
             result["orf_summary"] = orf_summary
         return result
-
+    # 中文维护说明：处理 peptide_run；输入参数：payload；具体约束见函数体及原有文档。
     @app.post("/api/peptide/run")
     def peptide_run(payload: dict[str, Any]) -> dict[str, Any]:
         """Generate splice-derived candidates, predict, filter and rank peptides."""
         return _execute_peptide_run(payload)
-
+    # 中文维护说明：处理 peptide_saved_results；输入参数：project_id；具体约束见函数体及原有文档。
     @app.get("/api/peptide/results/{project_id}")
     def peptide_saved_results(project_id: str) -> dict[str, Any]:
         """Load previously saved peptide/neoantigen results for a project if available."""
@@ -1600,7 +1747,7 @@ def create_app() -> FastAPI:
         saved["available"] = True
         saved["results_input_dir"] = str(results_base)
         return saved
-
+    # 中文维护说明：处理 peptide_job_start；输入参数：payload；具体约束见函数体及原有文档。
     @app.post("/api/peptide/job/start")
     def peptide_job_start(payload: dict[str, Any]) -> dict[str, Any]:
         """Start an asynchronous neoantigen screening job with live progress."""
@@ -1630,8 +1777,9 @@ def create_app() -> FastAPI:
                 "error": None,
             }
             _peptide_jobs[job_id] = job
-
+        # 中文维护说明：处理 _worker；输入参数：无显式参数；具体约束见函数体及原有文档。
         def _worker() -> None:
+            # 中文维护说明：处理 _hook；输入参数：pct、msg；具体约束见函数体及原有文档。
             def _hook(pct: int, msg: str) -> None:
                 with _peptide_jobs_lock:
                     job["percent"] = pct
@@ -1655,7 +1803,7 @@ def create_app() -> FastAPI:
 
         threading.Thread(target=_worker, name=f"pep-job-{job_id[:6]}", daemon=True).start()
         return {"job_id": job_id, "state": "running", "percent": 2, "stage": job["stage"]}
-
+    # 中文维护说明：处理 peptide_job_active；输入参数：project_id；具体约束见函数体及原有文档。
     @app.get("/api/peptide/job/active/{project_id}")
     def peptide_job_active(project_id: str) -> dict[str, Any]:
         import time as _time
@@ -1673,7 +1821,7 @@ def create_app() -> FastAPI:
                         "elapsed_sec": round(_time.monotonic() - float(job["started_at"]), 1),
                     }
         return {"active": False}
-
+    # 中文维护说明：处理 peptide_job_status；输入参数：job_id；具体约束见函数体及原有文档。
     @app.get("/api/peptide/job/{job_id}")
     def peptide_job_status(job_id: str) -> dict[str, Any]:
         import time as _time
@@ -1812,6 +1960,8 @@ def create_app() -> FastAPI:
                     return FileResponse(artifact["path"])
             target_dir = settings.paths.runtime_root / "projects" / project_id / "figures"
             try:
+                from epitoperank.analysis import extra_figures, visualization
+
                 if safe_name in visualization.FIGURE_SPECS:
                     from epitoperank.analysis.project_figures import build_figure
                     from epitoperank.memory.project_memory import ProjectMemory
@@ -1836,6 +1986,8 @@ def create_app() -> FastAPI:
 # 中文备注：Web 接口：构建ondemand图表（参数：name、payload、target_dir）
 def _build_on_demand_figure(name: str, payload: dict[str, Any], target_dir: Path) -> Path | None:
     """Generate a lazy figure from persisted project state."""
+    from epitoperank.analysis import extra_figures
+
     candidates = payload.get("candidates") or []
     samples = payload.get("samples") or []
     if name == "dpsi_waterfall":

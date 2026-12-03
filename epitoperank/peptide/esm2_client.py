@@ -16,6 +16,14 @@ from typing import Any, Mapping, Sequence
 
 import requests
 
+from .compliance import (
+    ERR_OFFLINE_BLOCKED,
+    InsecureTransportError,
+    OfflineModeError,
+    is_offline_mode,
+    validate_remote_url,
+)
+
 logger = logging.getLogger(__name__)
 _ORIG_POST = requests.post
 
@@ -26,24 +34,20 @@ SUPPORTED_HLAS: frozenset[str] = frozenset({
     "HLA-B*40:01", "HLA-B*44:02", "HLA-B*44:03", "HLA-B*51:01",
     "HLA-B*57:01", "HLA-B*58:01",
 })
-
-
+# 中文维护说明：处理 _base_url；输入参数：无显式参数；具体约束见函数体及原有文档。
 def _base_url() -> str:
     return os.getenv("EPITOPERANK_ESM2_URL", "").strip().rstrip("/")
-
-
+# 中文维护说明：处理 _api_key；输入参数：无显式参数；具体约束见函数体及原有文档。
 def _api_key() -> str:
     return os.getenv("EPITOPERANK_ESM2_API_KEY", "").strip()
-
-
+# 中文维护说明：处理 _use_ensemble；输入参数：override；具体约束见函数体及原有文档。
 def _use_ensemble(override: bool | None) -> bool:
     if override is not None:
         return bool(override)
     return os.getenv("EPITOPERANK_ESM2_ENSEMBLE", "true").strip().lower() not in {
         "false", "0", "no", "off",
     }
-
-
+# 中文维护说明：处理 _timeout；输入参数：无显式参数；具体约束见函数体及原有文档。
 def _timeout() -> float:
     raw = os.getenv("EPITOPERANK_ESM2_TIMEOUT", "45").strip()
     try:
@@ -51,8 +55,7 @@ def _timeout() -> float:
         return value if value > 0 else 45.0
     except ValueError:
         return 45.0
-
-
+# 中文维护说明：处理 _float_opt；输入参数：value；具体约束见函数体及原有文档。
 def _float_opt(value: Any) -> float | None:
     if isinstance(value, bool) or value is None or value == "":
         return None
@@ -92,6 +95,30 @@ def status(*, force: bool = False) -> dict[str, Any]:
             "version": "v4+v5beta",
             "supported_alleles": len(SUPPORTED_HLAS),
             "detail": "未配置 EPITOPERANK_ESM2_URL（离线自动降级为 5 维打分）",
+        }
+    if is_offline_mode():
+        return {
+            "name": "esm2_lora_v4",
+            "available": False,
+            "configured": True,
+            "url": url,
+            "version": "v4+v5beta",
+            "supported_alleles": len(SUPPORTED_HLAS),
+            "error_code": ERR_OFFLINE_BLOCKED,
+            "detail": f"{ERR_OFFLINE_BLOCKED}: EPITOPERANK_OFFLINE_MODE 已开启，已阻断远程 ESM-2 探针",
+        }
+    try:
+        url = validate_remote_url(url, service="ESM-2")
+    except InsecureTransportError as exc:
+        return {
+            "name": "esm2_lora_v4",
+            "available": False,
+            "configured": True,
+            "url": url,
+            "version": "v4+v5beta",
+            "supported_alleles": len(SUPPORTED_HLAS),
+            "error_code": exc.code,
+            "detail": str(exc)[:180],
         }
     cache_key = (url, _api_key(), id(requests.get))
     now = time.monotonic()
@@ -163,6 +190,12 @@ def score_candidates(
     url = _base_url()
     if not url or not rows:
         return {}
+    if is_offline_mode():
+        raise OfflineModeError(
+            f"EPITOPERANK_OFFLINE_MODE 已开启，已阻断远程 ESM-2 评分请求 ({url})",
+            code=ERR_OFFLINE_BLOCKED,
+        )
+    url = validate_remote_url(url, service="ESM-2")
     if requests.post is _ORIG_POST and not status().get("available"):
         return {}
 

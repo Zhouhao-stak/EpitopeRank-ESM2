@@ -1,0 +1,231 @@
+{
+  "meta": {
+    "timestamp_utc": "2026-12-02T08:44:58+00:00",
+    "git_head": "ce11248",
+    "python_version": "3.11.15",
+    "python_executable": "E:\\SpliceGAIP\\venv\\Scripts\\python.exe",
+    "platform": "Windows-10-10.0.26200-SP0"
+  },
+  "summary": {
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "pass_rate_pct": 100.0,
+    "golden_total": 15,
+    "golden_passed": 15,
+    "perf_total": 4,
+    "perf_passed": 4,
+    "total_duration_ms": 27859.45
+  },
+  "results": [
+    {
+      "id": "G01",
+      "category": "生信核心",
+      "name": "SE (+ strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 20.88,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G02",
+      "category": "生信核心",
+      "name": "RI (- strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 13.27,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G03",
+      "category": "生信核心",
+      "name": "A5SS (+ strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 16.61,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G04",
+      "category": "生信核心",
+      "name": "A3SS (- strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 12.87,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G05",
+      "category": "生信核心",
+      "name": "MXE (+ strand) 跨新连接 9-mer 精确生成",
+      "status": "PASS",
+      "duration_ms": 12.55,
+      "attribution": "-",
+      "expected": "8 条精确跨连接 9-mer",
+      "actual": "命中 8/8（缺 0，多 0）",
+      "detail": "完全一致"
+    },
+    {
+      "id": "G06",
+      "category": "生信核心",
+      "name": "移码事件连接点下游非跨点新肽 (frameshift_downstream) 检出",
+      "status": "PASS",
+      "duration_ms": 0.17,
+      "attribution": "-",
+      "expected": "跨点 8 条 + 下游非跨点新肽 5 条且标注 frameshift_downstream",
+      "actual": "跨点命中=True，下游命中 5/5，origin标注=True",
+      "detail": "移码下游新序列区候选肽及 origin_region 标注完整"
+    },
+    {
+      "id": "G07",
+      "category": "生信核心",
+      "name": "提前终止密码子 (PTC / NMD) 截断准确性",
+      "status": "PASS",
+      "duration_ms": 0.06,
+      "attribution": "-",
+      "expected": "截断蛋白=MAAAACCCCGGGYYYY，9-mer=4条无通读，premature_stop=yes，nmd_risk=candidate/possible",
+      "actual": "protein_len=16，9-mer=4条，no_readthrough=True，premature=yes，nmd_risk=candidate",
+      "detail": "PTC 严格截断、无终止后假肽且 NMD 风险标注正确"
+    },
+    {
+      "id": "G08",
+      "category": "溯源歧义",
+      "name": "同基因多编码转录本异构体歧义标注",
+      "status": "PASS",
+      "duration_ms": 9.24,
+      "attribution": "-",
+      "expected": "识别 2 个匹配编码转录本并保留多异构体分支或标注 MULTIPLE_TRANSCRIPTS/candidate_transcript_count>=2",
+      "actual": "written_rows=1, ambiguity_annotated=True, provenance_keys=['altered_cds_length', 'candidate_transcript_count', 'candidate_transcript_ids', 'candidate_transcripts', 'chromosome', 'coordinate_system', 'event_id', 'frame_status', 'gene_symbol', 'genome_build', 'genomic_coordinates', 'gtf_version', 'ijc_sjc_summary', 'isoform_ambiguity', 'isoform_ambiguity_count', 'junction_nt', 'orf_source', 'premature_stop', 'reference_cds_length', 'source_table_type', 'strand', 'transcript_id']",
+      "detail": "多转录本异构体歧义已显式披露"
+    },
+    {
+      "id": "G09",
+      "category": "HLA双轨",
+      "name": "HLA-I 3/4-field 标准化与 HLA-II 双轨隔离",
+      "status": "PASS",
+      "duration_ms": 10.41,
+      "attribution": "-",
+      "expected": "3/4-field 归一化为 HLA-A*02:01 + HLA-II 解析成功 + I/II 类默认禁混算且可双轨分离",
+      "actual": "3/4-field错误=无, II类错误=无, 混算拒绝=True, 双轨分离=True",
+      "detail": "HLA 标准化与双轨隔离全部通过"
+    },
+    {
+      "id": "G10",
+      "category": "同源去重",
+      "name": "同源预测器 (IEDB netmhcpan_el-4.1 vs netmhcpan) 防重复计分",
+      "status": "PASS",
+      "duration_ms": 0.03,
+      "attribution": "-",
+      "expected": "同源预测器 (netmhcpan_el-4.1 与 netmhcpan) 合并去重为 1 条或标注同源依赖组防重复计分",
+      "actual": "输入 2 条同源记录 -> 输出 1 条，同源标记=False",
+      "detail": "同源预测器去重通过"
+    },
+    {
+      "id": "G11",
+      "category": "模型边界",
+      "name": "ESM-2 不支持的 HLA-C/HLA-II 返回显式不支持状态（非 0.0）",
+      "status": "PASS",
+      "duration_ms": 0.17,
+      "attribution": "-",
+      "expected": "不支持的 HLA-C / HLA-II 不得伪装成 0.0 分，且须写入显式 UNSUPPORTED/NOT_RUN 状态字段",
+      "actual": "非伪装0.0=True，显式不支持状态字段=True，row_keys=['allele', 'best_allele', 'esm2_status', 'peptide']",
+      "detail": "ESM-2 不支持等位基因状态显式合规"
+    },
+    {
+      "id": "G12",
+      "category": "正常背景",
+      "name": "参考蛋白组精确命中 (SELF_HIT) vs 未命中 (NOT_DETECTED_IN_REF)",
+      "status": "PASS",
+      "duration_ms": 1.27,
+      "attribution": "-",
+      "expected": "命中肽 self_hit=True/novelty=0.0 (SELF_HIT)，未命中肽 self_hit=False 且标注 NOT_DETECTED_IN_REF（禁称确认人体不存在）",
+      "actual": "self_hit=True(SELF_HIT, novelty=0.0) | novel_hit=False(NOT_DETECTED_IN_REF, novelty=1.0)",
+      "detail": "参考蛋白组过滤与新契约枚举完全符合"
+    },
+    {
+      "id": "G13",
+      "category": "离线合规",
+      "name": "离线总闸 EPITOPERANK_OFFLINE_MODE=true 阻断 IEDB/Ensembl/远程预测器",
+      "status": "PASS",
+      "duration_ms": 1.58,
+      "attribution": "-",
+      "expected": "EPITOPERANK_OFFLINE_MODE=true 时 IEDB / Ensembl / remote_predictor 外发请求数 == 0",
+      "actual": "拦截到 0 次违规外发尝试: []",
+      "detail": "离线总闸成功阻断全部 3 条外发链路"
+    },
+    {
+      "id": "G14",
+      "category": "离线合规",
+      "name": "predictor='none' 时禁止绕过触发 remote_predictor",
+      "status": "PASS",
+      "duration_ms": 26873.22,
+      "attribution": "-",
+      "expected": "predictor='none' 时 remote_predictor 调用次数 == 0",
+      "actual": "remote_predictor 触发次数 = 0 ([])",
+      "detail": "predictor='none' 严格阻断远程预测器"
+    },
+    {
+      "id": "G15",
+      "category": "负向门禁",
+      "name": "故意失败负向门禁 (start > end 非法坐标 + 非法 HLA-Z*99:99 + 评测器自检)",
+      "status": "PASS",
+      "duration_ms": 12.99,
+      "attribution": "-",
+      "expected": "start>end 坐标被解析器与 ORF 构建器明确拒绝且输出结构化错误原因；HLA-Z*99:99 抛结构化异常；评测器自检生效",
+      "actual": "orf_rejected=True(reason=invalid_coordinates), parser_silent_accept_inverted=False, hla_rejected=True, opts_rejected=True, canary=True",
+      "detail": "负向门禁全部拦截成功"
+    },
+    {
+      "id": "P01",
+      "category": "性能基准",
+      "name": "epitoperank.api.app 冷启动导入耗时",
+      "status": "PASS",
+      "duration_ms": 866.26,
+      "attribution": "-",
+      "expected": "冷启动导入耗时 <= 1500 ms",
+      "actual": "725.51 ms (python=python.exe)",
+      "detail": "独立子进程冷导入 epitoperank.api.app 实测 725.51 ms"
+    },
+    {
+      "id": "P02",
+      "category": "打包体检",
+      "name": ".spec 膨胀依赖排除与 _highspy 过滤静态检查",
+      "status": "PASS",
+      "duration_ms": 0.91,
+      "attribution": "-",
+      "expected": "OneFile/Onedir .spec 均排除 botocore/boto3/gevent/lxml/torch/transformers/pandas 且修复 _highspy 全路径过滤",
+      "actual": "无缺口",
+      "detail": "打包 .spec 依赖排除与二进制过滤合规"
+    },
+    {
+      "id": "P03",
+      "category": "安全门禁",
+      "name": "dist\\.env 敏感文件残留检查",
+      "status": "PASS",
+      "duration_ms": 0.1,
+      "attribution": "-",
+      "expected": "dist/ 目录下不得残留 .env 敏感配置文件",
+      "actual": "未发现 dist/.env 残留",
+      "detail": "dist 目录无 .env 残留"
+    },
+    {
+      "id": "P04",
+      "category": "UI性能",
+      "name": "desktop_ui.py WebView2 网络过滤器解绑检查",
+      "status": "PASS",
+      "duration_ms": 6.86,
+      "attribution": "-",
+      "expected": "desktop_ui.py 定义并至少调用 1 次 _unhook_pywebview_network_filter(window)",
+      "actual": "defined=True, call_count=2, call_lines=[466, 482]",
+      "detail": "_unhook_pywebview_network_filter 已在行 [466, 482] 接线调用"
+    }
+  ]
+}

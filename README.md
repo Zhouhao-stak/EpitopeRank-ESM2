@@ -130,7 +130,7 @@ rMATS JC 五类剪接事件 + 样本元数据 / 临床肽段表
 
 ## 五、10 篇真实顶刊 SOTA 同台对比与严格零泄露审计
 
-所有数据集均直接从 IEDB Query API 按真实 PubMed ID 拉取（零合成数据），原始数据与逐条预测表均完整开源于 [`benchmarks/datasets/`](benchmarks/datasets/) 与 [`benchmarks/results/`](benchmarks/results/)。
+所有数据集均直接从 IEDB Query API 按真实 PubMed ID 拉取（零合成数据），原始数据与逐条预测表均完整开源于 [`history/benchmarks/datasets/`](history/benchmarks/datasets/) 与 [`history/benchmarks/results/`](history/benchmarks/results/)。
 
 ### 5.1 10 篇真实发表论文全量 SOTA 同台对比（`N = 2,136`，含 3 篇剪接新抗原顶刊）
 
@@ -165,7 +165,7 @@ rMATS JC 五类剪接事件 + 样本元数据 / 临床肽段表
 
 ## 六、20 篇权威文献广度基准验证（`N=3,260`）
 
-除上述 10 篇同台 SOTA 对比外，我们还在 20 篇真实文献队列（共 `3,260` 条湿实验记录，汇总结果见 [`benchmarks/results/bench20_summary.json`](benchmarks/results/bench20_summary.json)）上进行了盲测：
+除上述 10 篇同台 SOTA 对比外，我们还在 20 篇真实文献队列（共 `3,260` 条湿实验记录，汇总结果见 [`history/benchmarks/results/bench20_summary.json`](history/benchmarks/results/bench20_summary.json)）上进行了盲测：
 - **10 篇二分类基准队列（`N=2,595`）**：样本加权 AUROC **`0.7257`**（Strønen *Science* 2016 `0.8122`、Fehlings *JITC* 2019 `0.6066` 超越 NetMHCpan `0.5672`）。
 - **8 篇临床疫苗与病毒真阳性队列（`N=592`）**：平均 Recall@0.5 达 **`91.1%`**（Zhang SQ *Nat Biotech* `97.3%`、Ott NeoVax `90.9%`、Sahin BioNTech `85.7%`、登革热 *PNAS* `92.0%`、新冠康复者 *BiB* 2021 `82.9%` vs DeepImmuno `30.5%`）。
 
@@ -175,14 +175,14 @@ rMATS JC 五类剪接事件 + 样本元数据 / 临床肽段表
 
 | 资产文件 | 内容说明 |
 |---|---|
-| [`benchmarks/BENCHMARK_REPORT.md`](benchmarks/BENCHMARK_REPORT.md) | 10 篇真实顶刊基准评测 Markdown 报告 |
-| [`benchmarks/EpitopeRank_ESM2_Benchmark_Report.html`](benchmarks/EpitopeRank_ESM2_Benchmark_Report.html) | 10 篇顶刊 + 双引擎合作 + 零泄露审计交互式 HTML 报告 |
+| [`history/benchmarks/BENCHMARK_REPORT.md`](history/benchmarks/BENCHMARK_REPORT.md) | 10 篇真实顶刊基准评测 Markdown 报告 |
+| [`history/benchmarks/EpitopeRank_ESM2_Benchmark_Report.html`](history/benchmarks/EpitopeRank_ESM2_Benchmark_Report.html) | 10 篇顶刊 + 双引擎合作 + 零泄露审计交互式 HTML 报告 |
 | [`docs/reports/ESM2_LoRA_20篇权威论文基准检验报告.html`](docs/reports/ESM2_LoRA_20篇权威论文基准检验报告.html) | 20 篇权威文献（`N=3,260`）盲测完整交互式 HTML 报告 |
 | [`docs/reports/ESM2_LoRA_四代迭代实验报告.html`](docs/reports/ESM2_LoRA_四代迭代实验报告.html) | v1 → v4 四代迭代消融实验与超参数演进报告 |
 | [`docs/reports/ESM2_LoRA_v4_六大真实论文基准评测报告.html`](docs/reports/ESM2_LoRA_v4_六大真实论文基准评测报告.html) | v4 六大经典队列基准详细评测报告 |
 | [`docs/ESM2_MODEL_WHITEPAPER.md`](docs/ESM2_MODEL_WHITEPAPER.md) | ESM-2-650M LoRA（v4 + v5-beta）技术白皮书与工程接入方案 |
-| [`benchmarks/results/benchmark_10papers_summary.json`](benchmarks/results/benchmark_10papers_summary.json) | 10 篇顶刊全量评测原始汇总 JSON |
-| [`benchmarks/results/bench20_summary.json`](benchmarks/results/bench20_summary.json) | 20 篇文献广度基准原始汇总 JSON |
+| [`history/benchmarks/results/benchmark_10papers_summary.json`](history/benchmarks/results/benchmark_10papers_summary.json) | 10 篇顶刊全量评测原始汇总 JSON |
+| [`history/benchmarks/results/bench20_summary.json`](history/benchmarks/results/bench20_summary.json) | 20 篇文献广度基准原始汇总 JSON |
 
 ---
 
@@ -217,10 +217,10 @@ EPITOPERANK_ESM2_TIMEOUT=45
 ### 8.3 复现 10 篇顶刊 Benchmark
 
 ```bash
-# 基于 benchmarks/datasets/ 与缓存预测结果重跑 10 篇论文评测与 HTML 报告生成
-python benchmarks/run_10paper_benchmark.py
-python benchmarks/merge_sota_benchmark.py
-python benchmarks/generate_html_report.py
+# 基于 history/benchmarks/datasets/ 与缓存预测结果重跑 10 篇论文评测与 HTML 报告生成
+python history/benchmarks/run_10paper_benchmark.py
+python history/benchmarks/merge_sota_benchmark.py
+python history/benchmarks/generate_html_report.py
 ```
 
 ---

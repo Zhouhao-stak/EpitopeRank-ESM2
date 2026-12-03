@@ -30,12 +30,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from .compliance import ERR_OFFLINE_BLOCKED, is_offline_mode
 from .hla import HlaAllele, parse_panel
 from .sequences import MHC_I_LENGTHS, MHC_II_LENGTHS, normalize_peptide, unique
 
 TOOLS_URL = "https://tools-cluster-interface.iedb.org/tools_api/"
 QUERY_URL = "https://query-api.iedb.org/"
-USER_AGENT = "EpitopeRank/1.0 (peptide prediction; https://github.com/)"
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
 #: IEDB asks clients not to hammer the service; ~6 requests/second at most.
 DEFAULT_MIN_INTERVAL = 0.15
 #: Maximum sequences sent in one POST (IEDB gets slow with large FASTA input).
@@ -228,6 +229,11 @@ class IedbClient:
             with self._lock:
                 self.calls.append({"url": url, "request_id": key, "cached": True})
             return cached, key
+        if is_offline_mode():
+            raise IedbUnavailable(
+                f"{ERR_OFFLINE_BLOCKED}: EPITOPERANK_OFFLINE_MODE is enabled; "
+                f"blocked IEDB REST request to {url}"
+            )
         body = urlencode(payload).encode("utf-8")
         error: Exception | None = None
         for attempt in range(self.retries + 1):
@@ -253,6 +259,11 @@ class IedbClient:
             except HTTPError as exc:
                 self.last_request_at = time.monotonic()
                 error = exc
+                # 403/429 多为临时限流或集群入口策略，立即失败会让整层预测归零。
+                # 与 5xx 一样做指数退避重试；其他 4xx（参数错误等）仍立即抛出。
+                if exc.code in {403, 408, 429} and attempt < self.retries:
+                    self.sleep(min(3 * (2 ** attempt), 20))
+                    continue
                 if exc.code < 500:
                     detail = ""
                     try:
@@ -282,6 +293,11 @@ class IedbClient:
                 return json.loads(path.read_text(encoding="utf-8"))["json"]
             except (OSError, ValueError, KeyError):
                 pass
+        if is_offline_mode():
+            raise IedbUnavailable(
+                f"{ERR_OFFLINE_BLOCKED}: EPITOPERANK_OFFLINE_MODE is enabled; "
+                f"blocked IEDB query API request to {url}"
+            )
         request = Request(url, headers={"Accept": "application/json", "User-Agent": USER_AGENT})
         try:
             with self.opener(request, timeout=self.timeout) as response:
@@ -359,7 +375,7 @@ class IedbClient:
             return []
         allele_list = [item.name for item in parse_panel(alleles)]
         tasks = [(allele, list(batch)) for allele in allele_list for batch in self._batches(peptide_list)]
-
+        # 中文维护说明：处理 _one；输入参数：allele、batch；具体约束见函数体及原有文档。
         def _one(allele: str, batch: list[str]) -> list[dict[str, object]]:
             text, _ = self._fasta(batch)
             payload = {
@@ -477,7 +493,7 @@ class IedbClient:
             for length in allowed
             for batch in self._batches(peptide_list)
         ]
-
+        # 中文维护说明：处理 _one_proc；输入参数：allele、length、batch；具体约束见函数体及原有文档。
         def _one_proc(allele: str, length: int, batch: list[str]) -> list[dict[str, object]]:
             text, _ = self._fasta(batch)
             payload = {

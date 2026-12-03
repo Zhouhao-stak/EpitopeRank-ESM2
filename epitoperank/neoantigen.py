@@ -562,13 +562,16 @@ def mhc_class_for_length(length: int) -> int:
 # 中文备注：epitoperank：辅助处理junction候选肽（参数：reference_cds、altered_cds、junction_nt、lengths、mhc_class）
 def junction_peptides(reference_cds: str, altered_cds: str, junction_nt: int,
                       lengths: tuple[int, ...] | None = None, *,
-                      mhc_class: str | None = None) -> list[dict]:
-    """Keep peptides crossing the novel exon junction, absent from reference ORF.
+                      mhc_class: str | None = None,
+                      frame_status: str = "",
+                      include_frameshift_downstream: bool = True) -> list[dict]:
+    """Keep peptides crossing the novel exon junction (and frameshift downstream neo-peptides), absent from reference ORF.
 
     长度按 MHC 类别区分：8–11 为 I 类（``mhc_class=1``），12–25 为 II 类（``=2``）。
-    早先这里硬限 8..11，导致 CD4 候选只能拿 MHC-I 选出的 9mer 再向外截一个固定窗口，
-    等于把 I 类的 anchor 假设带进了 II 类。现在可以直接要 12–25mer，跨连接点的窗口
-    独立枚举。不传 ``lengths`` 时按 ``mhc_class`` 取默认集合，默认仍是 I 类的 8–11。
+    当 ``frame_status == "frameshift"`` 且 ``include_frameshift_downstream=True`` 时，
+    除跨剪接点窗口（``origin_region="junction_spanning"``, ``crosses_novel_junction=True``）外，
+    一并枚举移码点下游至首个终止密码子的新序列区域肽段
+    （``origin_region="frameshift_downstream"``, ``crosses_novel_junction=False``）。
     """
     if lengths is None:
         lengths = MHC_II_LENGTHS if str(mhc_class or 1).upper() in {"II", "2"} else MHC_I_LENGTHS
@@ -581,21 +584,51 @@ def junction_peptides(reference_cds: str, altered_cds: str, junction_nt: int,
     right_aa = junction_nt // 3
     if right_aa >= len(altered):
         return []  # translation terminates before the junction
-    candidates = []
+    candidates: list[dict] = []
+    seen_peptides: set[tuple[str, int]] = set()
+    is_frameshift = include_frameshift_downstream and str(frame_status or "").strip().lower() == "frameshift"
     for length in sorted(set(lengths)):
         peptide_class = mhc_class_for_length(int(length))
+        # 1) 跨剪接点窗口
         for start in range(max(0, right_aa-length+1), min(left_aa, len(altered)-length)+1):
             peptide = altered[start:start+length]
             if len(peptide) == length and peptide not in reference:
-                candidates.append({'peptide': peptide, 'length': length,
-                                   'start_aa': start+1, 'junction_aa': right_aa,
-                                   'mhc_class': peptide_class})
+                seen_peptides.add((peptide, start))
+                candidates.append({
+                    'peptide': peptide,
+                    'length': length,
+                    'start_aa': start + 1,
+                    'junction_aa': right_aa,
+                    'mhc_class': peptide_class,
+                    'crosses_novel_junction': True,
+                    'origin_region': 'junction_spanning',
+                })
+        # 2) 移码下游至首个终止密码子的新序列区域肽段
+        if is_frameshift:
+            ds_start_lo = left_aa + 1
+            ds_start_hi = len(altered) - length
+            for start in range(ds_start_lo, ds_start_hi + 1):
+                peptide = altered[start:start+length]
+                if len(peptide) == length and peptide not in reference and (peptide, start) not in seen_peptides:
+                    seen_peptides.add((peptide, start))
+                    candidates.append({
+                        'peptide': peptide,
+                        'length': length,
+                        'start_aa': start + 1,
+                        'junction_aa': right_aa,
+                        'mhc_class': peptide_class,
+                        'crosses_novel_junction': False,
+                        'origin_region': 'frameshift_downstream',
+                    })
     return candidates
 
 
 # 中文备注：epitoperank：预测IEDB（参数：peptide、allele、opener）
 def predict_iedb(peptide: str, allele: str, *, opener=urlopen) -> dict:
     """Query the official IEDB MHC-I API; return its score fields verbatim."""
+    from epitoperank.peptide.compliance import require_online
+
+    require_online("IEDB REST", url=IEDB_URL)
     if not HLA_PATTERN.fullmatch(allele):
         raise ValueError(f'Invalid class-I HLA allele: {allele}')
     body = urlencode({'method': IEDB_METHOD, 'sequence_text': peptide,
@@ -727,6 +760,9 @@ def run(input_dir: str | Path, cds_table: str | Path, output_dir: str | Path,
         position = column_index[field]
         return (row[position] if position < len(row) else '').strip()
 
+    lower_header = {str(name).strip().lower(): idx for idx, name in enumerate(header)}
+    frame_idx = lower_header.get('frame_status')
+
     for number, row in enumerate(body, 2):
         if not any(str(item).strip() for item in row):
             continue
@@ -736,14 +772,25 @@ def run(input_dir: str | Path, cds_table: str | Path, output_dir: str | Path,
         event = events.get(event_id)
         if event is None:
             skipped.append({'line': number, 'event_id': event_id, 'reason': 'event_id not found'}); continue
+        frame_val = (row[frame_idx] if frame_idx is not None and frame_idx < len(row) else '').strip()
         try:
-            peptides = junction_peptides(cell(row, 'reference_cds'), cell(row, 'altered_cds'), int(cell(row, 'junction_nt') or ''))
+            peptides = junction_peptides(
+                cell(row, 'reference_cds'), cell(row, 'altered_cds'),
+                int(cell(row, 'junction_nt') or ''), frame_status=frame_val,
+            )
         except (ValueError, TypeError) as error:
             skipped.append({'line': number, 'event_id': event_id, 'reason': str(error)}); continue
         for item in peptides:
-            candidates.append({'event_id': event_id, 'gene_id': event.gene_id,
+            candidates.append({
+                'event_id': event_id, 'gene_id': event.gene_id,
                 'gene_symbol': event.gene_symbol, 'event_type': event.event_type,
-                'fdr': event.fdr, 'delta_psi': event.delta_psi, **item})
+                'chromosome': getattr(event, 'chromosome', ''),
+                'strand': getattr(event, 'strand', ''),
+                'genomic_coordinates': getattr(event, 'genomic_coordinates', ''),
+                'coordinate_system': getattr(event, 'coordinate_system', ''),
+                'frame_status': frame_val,
+                'fdr': event.fdr, 'delta_psi': event.delta_psi, **item,
+            })
     # Prediction is opt-in because it sends sequences to a third-party service.
     pairs = list(dict.fromkeys((item['peptide'], allele) for item in candidates for allele in alleles))
     truncated = 0
@@ -768,12 +815,14 @@ def run(input_dir: str | Path, cds_table: str | Path, output_dir: str | Path,
         scores, errors = _predict_batched(pairs)
     target = Path(output_dir)
     target.mkdir(parents=True, exist_ok=True)
-    fields = ['event_id','gene_id','gene_symbol','event_type','fdr','delta_psi',
-              'peptide','length','start_aa','junction_aa','mhc_class']
+    fields = ['event_id','gene_id','gene_symbol','event_type','chromosome','strand',
+              'genomic_coordinates','coordinate_system','frame_status','fdr','delta_psi',
+              'peptide','length','start_aa','junction_aa','mhc_class',
+              'crosses_novel_junction','origin_region']
     for name, rows, names in [('splice_peptides.tsv', candidates, fields),
                                ('mhc_i_predictions.tsv', scores, ['peptide','allele','method','score','percentile_rank','raw_result'])]:
         with (target/name).open('w', encoding='utf-8', newline='') as handle:
-            writer = csv.DictWriter(handle, fieldnames=names, delimiter='\t')
+            writer = csv.DictWriter(handle, fieldnames=names, delimiter='\t', extrasaction='ignore')
             writer.writeheader(); writer.writerows(rows)
     # 自动分级：把 IEDB 原始分数按 percentile_rank 排成可直接判读的候选表
     from epitoperank.peptide.binding_tiers import rank_predictions, tier_summary, write_ranked

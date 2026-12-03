@@ -10,7 +10,7 @@
 
 之前通过 SCP 上传的文件不完整，服务器上缺少：
 - `epitoperank/` Python 包目录（所有核心代码）
-- `tests/` 测试目录
+- `history/tests/` 测试目录
 - 其他关键 Python 文件
 
 ## 解决方案（三选一）

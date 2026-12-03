@@ -16,8 +16,11 @@ from tempfile import NamedTemporaryFile
 from typing import Any, Sequence
 
 import matplotlib
+import matplotlib.colors as mcolors
 
 matplotlib.use("Agg")
+
+matplotlib.rcParams["mathtext.fontset"] = "dejavusans"  # 数学公式复用可随包分发的 DejaVu 字体。
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -28,25 +31,93 @@ from epitoperank.analysis.enrichment import EnrichmentResult
 from epitoperank.splicing.ranking import RankedCandidate
 from epitoperank.splicing.schema import SampleMetadata, StandardEvent
 
-#: Colorblind-safe palette (Okabe-Ito).
-COLOR_PRIMARY = "#0072B2"
-COLOR_SECONDARY = "#D55E00"
-COLOR_NEUTRAL = "#999999"
-COLOR_HIGHLIGHT = "#CC79A7"
-COLOR_GRID = "#DDDDDD"
+#: 单色系配色（Deep Teal + 中性灰 + 单个暖色强调），与 Web UI 的 ``--chart-*`` 同源。
+#: 面向投资人与医院场景：一个主色走到底，多类目用同色深/浅阶梯区分，
+#: 暖色只留给"警示/上调"这一种语义，避免五花八门的色相削弱专业感。
+COLOR_PRIMARY = "#145C54"      # 主色：结构、主体分布
+COLOR_SECONDARY = "#A8493F"    # 强调：显著 / 上调（唯一暖色）
+COLOR_NEUTRAL = "#9BA8B1"      # 中性灰：不显著点
+COLOR_HIGHLIGHT = "#3C7B70"    # 同色系次强调
+COLOR_UP = "#A8493F"           # 上调（暖）
+COLOR_DOWN = "#2F6B8A"         # 下调（冷）
+COLOR_GRID = "#E7EDF0"
+COLOR_AXIS = "#D5DEE3"
+COLOR_TEXT = "#1F2D33"
+COLOR_TEXT_MUTED = "#55656F"
+
+#: 多类目序列：同色深浅阶梯 + 中性灰 + 暖棕，按顺序取用。
+SERIES: tuple[str, ...] = (
+    "#145C54",  # teal 900
+    "#3C7B70",  # teal 700
+    "#6A9C92",  # teal 500
+    "#9BBEB5",  # teal 300
+    "#C3D7D2",  # teal 100
+    "#7E8B95",  # neutral
+    "#A9743F",  # warm accent
+    "#33566E",  # cool accent
+)
+
+#: 同色系深一档，用于描边、误差棒与折线，避免淡色在白底上"发虚"。
+SERIES_DEEP: tuple[str, ...] = (
+    "#0F4C46",
+    "#2C6E64",
+    "#548D82",
+    "#7FAEA5",
+    "#AECFC7",
+    "#6E7C86",
+    "#8A5C2E",
+    "#2A4759",
+)
+
+#: 向后兼容别名：旧的多色方案叫 MACARON，现统一为单色系 SERIES。
+MACARON = SERIES
+MACARON_DEEP = SERIES_DEEP
+
 logger = logging.getLogger(__name__)
+
+
+def series_cmap(name: str = "mint") -> mcolors.LinearSegmentedColormap:
+    """构造同色系连续色带，替代 viridis / Reds 等默认高饱和色带。"""
+    stops = {
+        "mint": ("#F4F8F7", "#9BBEB5", "#3C7B70", "#145C54"),
+        "rose": ("#FAF3F2", "#D8B3AE", "#A8493F", "#7E2F28"),
+        "mixed": ("#F5F7F8", "#9BBEB5", "#33566E", "#0C3B36"),
+    }.get(name, ("#F4F8F7", "#9BBEB5", "#3C7B70", "#145C54"))
+    return mcolors.LinearSegmentedColormap.from_list(f"series_{name}", list(stops))
+
+
+#: 旧函数名兼容（多色方案时期叫 macaron_cmap）
+macaron_cmap = series_cmap
+
 
 plt.rcParams.update(
     {
         "figure.dpi": 100,
         "savefig.dpi": 300,
+        "figure.facecolor": "#FFFFFF",
+        "savefig.facecolor": "#FFFFFF",
         "font.size": 10,
+        "axes.facecolor": "#FFFFFF",
         "axes.spines.top": False,
         "axes.spines.right": False,
+        "axes.edgecolor": COLOR_AXIS,
+        "axes.linewidth": 0.8,
+        "axes.labelcolor": COLOR_TEXT_MUTED,
+        "axes.titlecolor": COLOR_TEXT,
+        "axes.titlesize": 11,
+        "axes.titleweight": "semibold",
         "axes.grid": True,
         "grid.color": COLOR_GRID,
-        "grid.linewidth": 0.6,
+        "grid.linewidth": 0.7,
         "axes.axisbelow": True,
+        "xtick.color": COLOR_TEXT_MUTED,
+        "ytick.color": COLOR_TEXT_MUTED,
+        "xtick.labelsize": 9,
+        "ytick.labelsize": 9,
+        "text.color": COLOR_TEXT,
+        "legend.frameon": False,
+        "legend.fontsize": 8,
+        "figure.autolayout": False,
     }
 )
 
@@ -140,7 +211,8 @@ def plot_event_type_counts(events: Sequence[StandardEvent], output_dir: Path) ->
         return _save(fig, output_dir, "event_type_counts", "Event type composition", "No AS events were available for the event-type composition.")
     labels = sorted(counts)
     values = [counts[label] for label in labels]
-    ax.bar(labels, values, color=COLOR_PRIMARY, alpha=0.85)
+    ax.bar(labels, values, color=[SERIES[i % len(SERIES)] for i in range(len(labels))],
+           edgecolor="#FFFFFF", linewidth=0.8, width=0.62)
     for index, value in enumerate(values):
         ax.text(index, value, str(value), ha="center", va="bottom", fontsize=9)
     ax.set_xlabel("Event type")
@@ -181,7 +253,7 @@ def plot_psi_heatmap(
         for column, sample_id in enumerate(sample_ids):
             matrix[row, column] = event.psi_by_sample.get(sample_id, np.nan)
     masked = np.ma.masked_invalid(matrix)
-    cmap = plt.get_cmap("viridis").with_extremes(bad="#F0F0F0")
+    cmap = series_cmap("mint").with_extremes(bad="#F1F4F5")
     image = ax.imshow(masked, aspect="auto", cmap=cmap, vmin=0.0, vmax=1.0)
     ax.set_xticks(range(len(sample_ids)))
     ax.set_xticklabels(sample_ids, rotation=45, ha="right", fontsize=8)
@@ -227,7 +299,7 @@ def plot_psi_distribution(
     axes = fig.subplots(1, 2, sharey=False)
     sample_ids = [sample.sample_id for sample in samples]
     groups = sorted({sample.group for sample in samples})
-    group_colors = {groups[0]: COLOR_PRIMARY, groups[-1]: COLOR_SECONDARY} if groups else {}
+    group_colors = {groups[0]: COLOR_DOWN, groups[-1]: COLOR_UP} if groups else {}
     ranked = sorted(
         (event for event in events if event.psi_by_sample),
         key=lambda event: abs(event.delta_psi or 0.0),
@@ -294,8 +366,9 @@ def plot_candidate_ranking(
         return _save(fig, output_dir, "candidate_ranking", "Candidate ranking", "No ranked candidates were available.")
     labels = [f"{item.gene_symbol or item.gene_id} ({item.event_type})" for item in top][::-1]
     scores = [item.score for item in top][::-1]
-    colors = [COLOR_SECONDARY if item.score >= 0.6 else COLOR_PRIMARY for item in top][::-1]
-    ax.barh(labels, scores, color=colors, alpha=0.85)
+    # 达标候选（>=0.6）用深一档薄荷，其余用淡薄荷，保持整体柔和但主次分明。
+    colors = [SERIES[1] if item.score >= 0.6 else SERIES[3] for item in top][::-1]
+    ax.barh(labels, scores, color=colors, height=0.62, edgecolor="#FFFFFF", linewidth=0.8)
     for index, score in enumerate(scores):
         ax.text(score + 0.005, index, f"{score:.3f}", va="center", fontsize=8)
     ax.set_xlim(0, max(scores) * 1.18 + 0.02)
@@ -328,7 +401,7 @@ def plot_enrichment(
     fold = [min(item.fold_enrichment, 50.0) for item in top][::-1]
     fdr = [max(item.fdr, 1e-6) for item in top][::-1]
     sizes = [max(30, item.gene_count * 45) for item in top][::-1]
-    scatter = ax.scatter(fold, range(len(top)), s=sizes, c=-np.log10(fdr), cmap="Reds", alpha=0.9, edgecolors="#666666", linewidths=0.4)
+    scatter = ax.scatter(fold, range(len(top)), s=sizes, c=-np.log10(fdr), cmap=series_cmap("rose"), alpha=0.95, edgecolors="#D5DEE3", linewidths=0.5)
     ax.set_yticks(range(len(top)))
     ax.set_yticklabels(labels, fontsize=8)
     ax.set_xlabel("Fold enrichment (capped at 50x)")

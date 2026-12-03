@@ -51,20 +51,52 @@ def preview(directory: Path, *, enhancer: Any = None) -> dict[str, Any] | None:
     note = "检测到逐样本 rMATS PSI；缺少组间检验和生物学分组。"
     if enhancer is not None and getattr(enhancer, "has", lambda _: False)("ingest"):
         llm["attempted"] = True
-        try:
-            path, sample, kind = files[0]
-            with path.open(encoding="utf-8-sig") as handle:
-                rows = list(csv.reader(handle, delimiter="\t"))[:4]
-            answer = enhancer.json(
-                system="Identify this table type from headers and three example rows. Return JSON with one short 'note' in Chinese. Never infer biological groups, p-values, FDR, or differential significance.",
-                user=json.dumps({"filename": path.name, "kind": kind, "headers": rows[0], "example_rows": rows[1:]}, ensure_ascii=False),
-                feature="ingest", max_tokens=160, temperature=0.0, timeout=30,
-            )
-            if isinstance(answer, Mapping) and isinstance(answer.get("note"), str):
-                note = answer["note"][:300]
-                llm["used"] = True
-        except Exception as exc:  # advisory only
-            llm["errors"].append({"error": str(exc)[:200]})
+        from epitoperank.data.ingestion import _is_local_llm, _redact_cell
+        from epitoperank.peptide.compliance import ERR_OFFLINE_BLOCKED, is_offline_mode
+
+        local_llm = _is_local_llm(enhancer)
+        if is_offline_mode() and not local_llm:
+            llm["errors"].append({"feature": "ingest", "error": ERR_OFFLINE_BLOCKED})
+        else:
+            try:
+                path, sample, kind = files[0]
+                with path.open(encoding="utf-8-sig") as handle:
+                    rows = list(csv.reader(handle, delimiter="\t"))[:4]
+                raw_headers = rows[0] if rows else []
+                raw_examples = rows[1:] if len(rows) > 1 else []
+                if local_llm:
+                    sent_filename = path.name
+                    sent_headers = raw_headers
+                    sent_examples = raw_examples
+                else:
+                    # 非本机 LLM：强制匿名化文件名、样本表头并剥离原始样例值
+                    sent_filename = f"SAMPLE_001.{kind}.xls"
+                    sent_headers = [
+                        h.replace(sample, "SAMPLE_001") if sample else h
+                        for h in raw_headers
+                    ]
+                    sent_examples = [
+                        [_redact_cell(cell) for cell in row]
+                        for row in raw_examples
+                    ]
+                answer = enhancer.json(
+                    system="Identify this table type from headers and sanitized structure summary. Return JSON with one short 'note' in Chinese. Never infer biological groups, p-values, FDR, or differential significance.",
+                    user=json.dumps(
+                        {
+                            "filename": sent_filename,
+                            "kind": kind,
+                            "headers": sent_headers,
+                            "example_rows": sent_examples,
+                        },
+                        ensure_ascii=False,
+                    ),
+                    feature="ingest", max_tokens=160, temperature=0.0, timeout=30,
+                )
+                if isinstance(answer, Mapping) and isinstance(answer.get("note"), str):
+                    note = answer["note"][:300]
+                    llm["used"] = True
+            except Exception as exc:  # advisory only
+                llm["errors"].append({"error": str(exc)[:200]})
     return {
         "status": "bgi_single_sample", "native": False, "sample_ids": samples,
         "mapping": {"adapter": "bgi_single_sample", "sample_groups": {s: "" for s in samples}},

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BRCA 剪接新抗原 · 六工具融合结果</title>
+<style>
+:root{
+  --bg:#fafbfb; --surface:#ffffff; --surface-2:#f5f7f8; --border:#e4e8ea; --border-strong:#d0d7db;
+  --text:#1f2d33; --text-2:#4e5f66; --muted:#66737a;
+  --accent:#145c54; --accent-hover:#0f4a44; --accent-soft:#edf4f3; --accent-ring:rgba(20,92,84,.20);
+  --sky:#2f5f7a; --sky-soft:#edf3f6; --warn:#8c6220; --warn-soft:#f8f2e7;
+  --danger:#a6473f; --c1:#145c54; --c2:#3c7b70; --c3:#6a9c92; --c4:#9bbeb5; --c5:#c3d7d2;
+  --c6:#7e8b95; --c7:#a9743f; --c8:#33566e;
+  --r-sm:6px; --r:10px; --r-lg:14px;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",Arial,sans-serif;
+  line-height:1.6;font-size:15px}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+header{border-bottom:2px solid var(--accent);padding-bottom:20px;margin-bottom:28px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:600;
+  letter-spacing:.05em;color:var(--accent);background:var(--accent-soft);
+  padding:5px 12px;border-radius:999px;border:1px solid var(--accent-ring)}
+h1{font-size:28px;line-height:1.25;letter-spacing:-.02em;margin:14px 0 8px}
+.sub{color:var(--text-2);font-size:15px;margin:0}
+.meta{color:var(--muted);font-size:13px;margin-top:10px}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:24px 0 32px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:16px 18px;box-shadow:0 1px 2px rgba(23,33,38,.05)}
+.kpi .v{font-size:26px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--muted);margin-top:2px;letter-spacing:.02em}
+
+h2{font-size:19px;margin:36px 0 12px;padding-left:11px;border-left:3px solid var(--accent)}
+h3{font-size:15px;margin:22px 0 8px;color:var(--text-2)}
+p{margin:8px 0}
+.note{background:var(--surface-2);border-left:3px solid var(--sky);padding:10px 14px;
+  font-size:13px;color:var(--text-2);border-radius:0 var(--r-sm) var(--r-sm) 0;margin:12px 0}
+.note.warn{border-left-color:var(--warn);background:var(--warn-soft)}
+
+.grid2{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:start}
+@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);
+  padding:18px 20px;box-shadow:0 1px 2px rgba(23,33,38,.05)}
+.card h3{margin-top:0}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{background:var(--surface-2);color:var(--accent);text-align:left;font-weight:600;
+  padding:9px 10px;border-bottom:2px solid var(--border);white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+tbody tr:nth-child(even) td{background:#fafbfb}
+tbody tr:hover td{background:var(--accent-soft)}
+td.num{text-align:right}
+.rank{display:inline-flex;width:22px;height:22px;border-radius:var(--r-sm);
+  background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:700;
+  align-items:center;justify-content:center}
+.rank.top{background:var(--accent);color:#fff}
+.pep{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:600;color:var(--text)}
+.hla{color:var(--sky);font-size:12px}
+.gene{font-weight:600}
+
+/* 条形分数 */
+.bar{position:relative;height:8px;background:var(--surface-2);border-radius:999px;overflow:hidden;min-width:52px}
+.bar > i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:var(--accent)}
+.bar.hot > i{background:var(--danger)}
+.bar.mid > i{background:var(--warn)}
+
+/* 分组条形图（SVG 用不上，用 CSS 横条） */
+.bars{display:flex;flex-direction:column;gap:9px;margin-top:6px}
+.brow{display:grid;grid-template-columns:88px 1fr 42px;align-items:center;gap:10px;font-size:12px}
+.brow .bl{color:var(--text-2);text-align:right}
+.brow .bv{color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* 权重表 */
+.wt{display:flex;flex-direction:column;gap:8px}
+.wrow{display:grid;grid-template-columns:120px 1fr 46px;align-items:center;gap:10px;font-size:12px}
+.wrow .wl{color:var(--text-2)}
+.wrow .wbar{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden}
+.wrow .wbar > i{display:block;height:100%;border-radius:999px}
+.wrow .wv{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0 0;font-size:11px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.swatch{width:10px;height:10px;border-radius:2px;display:inline-block}
+
+footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--border);
+  color:var(--muted);font-size:12px;line-height:1.7}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.tag.g{background:#edf4f1;color:#2e6b57}
+.tag.b{background:var(--sky-soft);color:var(--sky)}
+.tag.n{background:var(--surface-2);color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">EpitopeRank · BRCA 30 对 · 剪接新抗原</div>
+  <h1>六工具融合结果：5,763 个 peptide–HLA 对 / 1,921 条候选肽</h1>
+  <p class="sub">BigMHC-IM · MHCflurry · NetMHCpan · MixMHCpred · PRIME · MHCnuggets + 剪接效应</p>
+  <div class="meta">数据来源：/home/wang_zi_wei/brca_epitoperank_run · 生成时间 2026-12-01 · 每条候选含 7 项证据，覆盖率 100%</div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<div class="note warn">
+  <b>读表提示：</b>PRIME 分数量级天然低（0.02–0.25），它是「结合×TCR 识别」联合概率，不是归一化呈递分；
+  MHCnuggets 对 8 mer 走最近邻等位基因模型，分数偏低。两者<b>只用作相对排序</b>，不要横向比绝对值。
+  真正门槛看 NetMHCpan %Rank_EL 与 MHCflurry IC50。融合分是加权复合分（绝对值受低量级工具拉低），请<b>按排名读</b>，不要按绝对阈值读。
+</div>
+
+<h2>融合 Top 20 候选</h2>
+<div class="card" style="padding:0;overflow-x:auto">
+  <table id="topTable">
+    <thead>
+      <tr>
+        <th>#</th><th>肽</th><th>HLA</th><th>基因</th><th>事件</th>
+        <th>六工具分</th><th>ESM2</th><th>MHCflurry</th><th>NetMHCpan</th>
+        <th>MixMHCpred</th><th>PRIME</th><th>MHCnuggets</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<h2>证据构成与权重</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>各工具权重</h3>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">
+      加权平均时按「该肽已有证据」重新归一，缺失项不参与，因此每条肽的实际权重略有浮动。</p>
+    <div class="wt" id="weights"></div>
+  </div>
+  <div class="card">
+    <h3>Top 20 评分画像</h3>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 12px">
+      取排名前 20 的候选，看各项证据在这些高分候选上的均值水平。</p>
+    <div class="bars" id="profile"></div>
+    <div class="legend">
+      <span><i class="swatch" style="background:var(--c1)"></i>≥0.7</span>
+      <span><i class="swatch" style="background:var(--c3)"></i>0.4–0.7</span>
+      <span><i class="swatch" style="background:var(--c6)"></i>&lt;0.4</span>
+    </div>
+  </div>
+</div>
+
+<h2>分布概览</h2>
+<div class="grid2">
+  <div class="card">
+    <h3>融合分分位数</h3>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px">融合分是加权复合分，受 PRIME/MHCnuggets 低量级影响，绝对值整体偏低；<b>按排名读，不要按绝对阈值读</b>。</p>
+    <div class="bars" id="dist"></div>
+  </div>
+  <div class="card">
+    <h3>高频基因 / HLA / 事件类型</h3>
+    <h3 style="font-size:12px;color:var(--muted);margin:6px 0 4px">基因（Top 8）</h3>
+    <div class="bars" id="genes"></div>
+    <h3 style="font-size:12px;color:var(--muted);margin:14px 0 4px">HLA（Top 6）</h3>
+    <div class="bars" id="alleles"></div>
+    <h3 style="font-size:12px;color:var(--muted);margin:14px 0 4px">剪接事件（Top 5）</h3>
+    <div class="bars" id="events"></div>
+  </div>
+</div>
+
+<h2>方法与口径</h2>
+<div class="card">
+  <h3>融合公式</h3>
+  <p>对每条肽–HLA 对，收集其可用证据分，做加权平均：</p>
+  <p style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--surface-2);
+     padding:10px 12px;border-radius:var(--r-sm)">
+    score = Σ(weight_i × value_i) / Σ(weight_i) &nbsp;&nbsp;（仅对该肽已有证据求和）</p>
+  <h3>证据 → 分数的映射</h3>
+  <table>
+    <thead><tr><th>工具</th><th>原始量</th><th>归一方式</th></tr></thead>
+    <tbody>
+      <tr><td>BigMHC-IM / ESM-2</td><td>免疫原性概率</td><td>直接使用 0–1</td></tr>
+      <tr><td>MHCflurry</td><td>IC50 (nM)</td><td>1 − log₁₀(IC50)/log₁₀(50000)，截断 [0,1]</td></tr>
+      <tr><td>NetMHCpan-4.1</td><td>%Rank_EL</td><td>1/(1+rank)</td></tr>
+      <tr><td>MixMHCpred</td><td>%Rank</td><td>1/(1+rank)</td></tr>
+      <tr><td>PRIME</td><td>联合概率</td><td>直接使用（量级低，仅作排序）</td></tr>
+      <tr><td>MHCnuggets</td><td>IC50 (nM)</td><td>同 MHCflurry</td></tr>
+      <tr><td>剪接 dPSI</td><td>ΔPSI</td><td>归一到 0–1（绝对值）</td></tr>
+    </tbody>
+  </table>
+  <h3>HLA 匹配口径</h3>
+  <p style="font-size:13px;color:var(--text-2)">
+    各工具 HLA 写法不统一（<code>HLA-A*02:01</code> / <code>A0201</code> / <code>A02:01</code>），
+    跨工具对齐时按<b>「每肽取该工具最佳等位基因的分数」</b>融合，避免精确匹配漏配。
+    排名表中展示的是患者分型给出的目标 HLA。</p>
+</div>
+
+<h2>局限与下一步</h2>
+<div class="card">
+  <ol style="margin:6px 0 0;padding-left:20px;font-size:13.5px;color:var(--text-2)">
+    <li>HLA 覆盖仍限于 A*02:01 / A*11:01 / A*24:02 三个，30 位患者实测分型的其余等位基因尚未纳入评估。</li>
+    <li>未做正常组织双重过滤（GTEx 表达层 + 正常 HLA 配体组呈递层），候选里可能残留自身反应性肽。</li>
+    <li>三层证据不可混写：以上均为<b>预测</b>，不等于抗原呈递、免疫原性或临床有效；需质谱 / T 细胞实验验证。</li>
+    <li>缺少抗原处理层（NetChop 切割 / NetCTLpan TAP），表位是否真被切出尚未评估。</li>
+    <li>富集分析缺 gene annotation 未运行，文献挖掘步骤报错，需补跑。</li>
+  </ol>
+</div>
+
+<footer>
+  <b>EpitopeRank-ESM2</b> · 剪接新抗原与 ESM-2 分析平台 ·
+  样本：BRCA 30 对（60 BAM）· 显著事件 821（FDR&lt;0.05，|dPSI|&gt;0.1）· 候选肽 1,955 → 评估 1,921<br>
+  完整数据：<code>peptide_out/brca_sixtool_integrated.tsv</code>（5,763 对全量）、
+  <code>brca_sixtool_top.tsv</code>、<code>brca_sixtool_stats.json</code> ·
+  可复现脚本 <code>brca_sixtool_integrate.py</code><br>
+  配色：Deep Teal 单色系（#145c54）+ 中性灰 · 图表色阶与可视化模块同源
+</footer>
+
+</div>
+
+<script>
+const DATA = {"top20": [{"peptide": "GITPNIQTV", "allele": "HLA-A*02:01", "gene": "BLTP1", "event_type": "SE", "esm2_score": "0.6929", "splice_score": "0.5975", "mhcflurry_score": "0.827366", "netmhcpan_score": "0.9009", "mixmhcpred_score": "0.9597", "prime_score": "0.137042", "mhcnuggets_score": "0.3906", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.6851"}, {"peptide": "RTLSGTPEESK", "allele": "HLA-A*11:01", "gene": "COL6A3", "event_type": "SE", "esm2_score": "0.797", "splice_score": "0.5397", "mhcflurry_score": "0.916666", "netmhcpan_score": "0.9615", "mixmhcpred_score": "0.7349", "prime_score": "0.021398", "mhcnuggets_score": "0.2021", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.6761"}, {"peptide": "KLTAQVEEL", "allele": "HLA-A*02:01", "gene": "NUMA1", "event_type": "SE", "esm2_score": "0.6116", "splice_score": "0.4803", "mhcflurry_score": "0.93548", "netmhcpan_score": "0.9434", "mixmhcpred_score": "0.9746", "prime_score": "0.114627", "mhcnuggets_score": "0.3356", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.666"}, {"peptide": "KLGLDFPNV", "allele": "HLA-A*02:01", "gene": "GSTM4", "event_type": "SE", "esm2_score": "0.7599", "splice_score": "0.4316", "mhcflurry_score": "0.953847", "netmhcpan_score": "0.9259", "mixmhcpred_score": "0.6716", "prime_score": "0.097633", "mhcnuggets_score": "0.257", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.6574"}, {"peptide": "VVFVPRPSRK", "allele": "HLA-A*11:01", "gene": "INSR", "event_type": "SE", "esm2_score": "0.7499", "splice_score": "0.4009", "mhcflurry_score": "0.821759", "netmhcpan_score": "0.885", "mixmhcpred_score": "0.9401", "prime_score": "0.050849", "mhcnuggets_score": "0.2021", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.6482"}, {"peptide": "AQVEELSKK", "allele": "HLA-A*11:01", "gene": "NUMA1", "event_type": "SE", "esm2_score": "0.6986", "splice_score": "0.4803", "mhcflurry_score": "0.922564", "netmhcpan_score": "0.7874", "mixmhcpred_score": "0.8091", "prime_score": "0.050897", "mhcnuggets_score": "0.2013", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.628"}, {"peptide": "MLPTAQWSV", "allele": "HLA-A*02:01", "gene": "LSP1", "event_type": "MXE", "esm2_score": "0.6362", "splice_score": "0.4051", "mhcflurry_score": "0.984231", "netmhcpan_score": "0.9174", "mixmhcpred_score": "0.6602", "prime_score": "0.133811", "mhcnuggets_score": "0.2697", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.6262"}, {"peptide": "RSMKSWTLWVK", "allele": "HLA-A*11:01", "gene": "CLK4", "event_type": "SE", "esm2_score": "0.7811", "splice_score": "0.4841", "mhcflurry_score": "0.782952", "netmhcpan_score": "0.6579", "mixmhcpred_score": "0.8192", "prime_score": "0.048448", "mhcnuggets_score": "0.2028", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.6123"}, {"peptide": "SSHQSRSMK", "allele": "HLA-A*11:01", "gene": "CLK4", "event_type": "SE", "esm2_score": "0.7262", "splice_score": "0.4841", "mhcflurry_score": "0.914979", "netmhcpan_score": "0.7812", "mixmhcpred_score": "0.4352", "prime_score": "0.024337", "mhcnuggets_score": "0.2026", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5867"}, {"peptide": "EFLYVILFF", "allele": "HLA-A*24:02", "gene": "BLTP1", "event_type": "RI", "esm2_score": "0.5364", "splice_score": "0.6351", "mhcflurry_score": "0.649575", "netmhcpan_score": "0.7092", "mixmhcpred_score": "0.933", "prime_score": "0.246692", "mhcnuggets_score": "0.2015", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.583"}, {"peptide": "VVFVPRPSR", "allele": "HLA-A*11:01", "gene": "INSR", "event_type": "SE", "esm2_score": "0.6345", "splice_score": "0.4009", "mhcflurry_score": "0.887291", "netmhcpan_score": "0.7874", "mixmhcpred_score": "0.7002", "prime_score": "0.048068", "mhcnuggets_score": "0.2013", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5819"}, {"peptide": "ISIPLTETNK", "allele": "HLA-A*11:01", "gene": "SPAG9", "event_type": "SE", "esm2_score": "0.5034", "splice_score": "0.7228", "mhcflurry_score": "0.870058", "netmhcpan_score": "0.8", "mixmhcpred_score": "0.6698", "prime_score": "0.042148", "mhcnuggets_score": "0.2024", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.579"}, {"peptide": "LTAQVEELSKK", "allele": "HLA-A*11:01", "gene": "NUMA1", "event_type": "SE", "esm2_score": "0.721", "splice_score": "0.4803", "mhcflurry_score": "0.892061", "netmhcpan_score": "0.5076", "mixmhcpred_score": "0.7518", "prime_score": "0.016806", "mhcnuggets_score": "0.2027", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5776"}, {"peptide": "ITPNIQTVVK", "allele": "HLA-A*11:01", "gene": "BLTP1", "event_type": "SE", "esm2_score": "0.5119", "splice_score": "0.5975", "mhcflurry_score": "0.854894", "netmhcpan_score": "0.6289", "mixmhcpred_score": "0.9114", "prime_score": "0.07972", "mhcnuggets_score": "0.2028", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5712"}, {"peptide": "SMKSWTLWV", "allele": "HLA-A*02:01", "gene": "CLK4", "event_type": "SE", "esm2_score": "0.7638", "splice_score": "0.4841", "mhcflurry_score": "0.9485", "netmhcpan_score": "0.5882", "mixmhcpred_score": "0.2384", "prime_score": "0.229067", "mhcnuggets_score": "0.2065", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5705"}, {"peptide": "KLLSEQELF", "allele": "HLA-A*24:02", "gene": "TARS2", "event_type": "SE", "esm2_score": "0.5332", "splice_score": "0.5697", "mhcflurry_score": "0.837357", "netmhcpan_score": "0.7576", "mixmhcpred_score": "0.708", "prime_score": "0.114589", "mhcnuggets_score": "0.2017", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5695"}, {"peptide": "STAKQEFLY", "allele": "HLA-A*11:01", "gene": "BLTP1", "event_type": "RI", "esm2_score": "0.4863", "splice_score": "0.6351", "mhcflurry_score": "0.860733", "netmhcpan_score": "0.8264", "mixmhcpred_score": "0.6276", "prime_score": "0.113065", "mhcnuggets_score": "0.2018", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5682"}, {"peptide": "GITPNIQTVVK", "allele": "HLA-A*11:01", "gene": "BLTP1", "event_type": "SE", "esm2_score": "0.6693", "splice_score": "0.5975", "mhcflurry_score": "0.744931", "netmhcpan_score": "0.5917", "mixmhcpred_score": "0.7266", "prime_score": "0.027119", "mhcnuggets_score": "0.2001", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5655"}, {"peptide": "KYSKDKESILL", "allele": "HLA-A*24:02", "gene": "INO80", "event_type": "MXE", "esm2_score": "0.5067", "splice_score": "0.4362", "mhcflurry_score": "0.863717", "netmhcpan_score": "0.7752", "mixmhcpred_score": "0.8676", "prime_score": "0.02792", "mhcnuggets_score": "0.2025", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.5632"}, {"peptide": "QTVVKCSIAK", "allele": "HLA-A*11:01", "gene": "BLTP1", "event_type": "SE", "esm2_score": "0.6194", "splice_score": "0.5975", "mhcflurry_score": "0.880213", "netmhcpan_score": "0.5917", "mixmhcpred_score": "0.6274", "prime_score": "0.026262", "mhcnuggets_score": "0.2026", "tools_used": "7", "tools": "esm2,splicing,mhcflurry,netmhcpan,mixmhcpred,prime,mhcnuggets", "sixtool_score": "0.56"}], "tools": [["esm2_score", "BigMHC-IM / ESM-2", "免疫原性"], ["mhcflurry_score", "MHCflurry", "亲和力 IC50"], ["netmhcpan_score", "NetMHCpan-4.1", "呈递 %Rank"], ["mixmhcpred_score", "MixMHCpred", "结合 %Rank"], ["prime_score", "PRIME", "结合×TCR"], ["mhcnuggets_score", "MHCnuggets", "亲和力"], ["splice_score", "剪接 dPSI", "肿瘤特异性"]], "weights": {"esm2": 0.28, "splicing": 0.12, "mhcflurry": 0.15, "netmhcpan": 0.15, "mixmhcpred": 0.12, "prime": 0.1, "mhcnuggets": 0.08}, "summary": {"n": 1921, "avg": 0.2114, "max": 0.6851, "p01": 0.56, "p05": 0.3692, "p10": 0.3121, "median": 0.1866, "top100": 0.3658, "pairs": 5763, "coverage": {"esm2": 100.0, "splicing": 100.0, "mhcflurry": 100.0, "netmhcpan": 100.0, "mixmhcpred": 100.0, "prime": 100.0, "mhcnuggets": 100.0}}, "genes": [["BLTP1", 68], ["COL6A3", 68], ["TARS2", 68], ["SMARCC2", 68], ["FBLN2", 52], ["CLK4", 38], ["DOCK8", 38], ["PTPRS", 38], ["DVL1", 38], ["GSTM4", 34]], "events": [["SE", 1508], ["MXE", 143], ["A3SS", 136], ["A5SS", 100], ["RI", 34]], "alleles": [["HLA-A*02:01", 795], ["HLA-A*11:01", 577], ["HLA-A*24:02", 549]]};
+
+const fmt = (v, d=4) => (v===null || v===undefined || v==='' || Number.isNaN(Number(v))) ? '—' : Number(v).toFixed(d);
+const fmtShort = v => (v===null||v===undefined||v===''||Number.isNaN(Number(v))) ? '—' : (Number(v)>=0.1 ? Number(v).toFixed(2) : Number(v).toFixed(3));
+
+// KPI
+const s = DATA.summary;
+document.getElementById('kpis').innerHTML = [
+  ['候选肽', s.n.toLocaleString(), '每肽最佳 HLA'],
+  ['peptide–HLA 对', s.pairs.toLocaleString(), '全量评估'],
+  ['证据覆盖率', '100%', '7 项证据零缺失'],
+  ['接入工具', '6', '预测 + 剪接效应'],
+  ['最高融合分', fmt(s.max,3), 'Top1 GITPNIQTV'],
+  ['Top 100 门槛', fmt(s.top100,3), '中位 ' + fmt(s.median,3)],
+].map(([l,v,sub]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>
+  <div class="l" style="opacity:.75">${sub}</div></div>`).join('');
+
+// Top 表
+const tb = document.querySelector('#topTable tbody');
+tb.innerHTML = DATA.top20.map((r,i)=>{
+  const sc = Number(r.sixtool_score||0);
+  const cls = sc>=0.6 ? 'hot' : (sc>=0.5 ? 'mid' : '');
+  const cell = (v)=>{
+    const n = Number(v);
+    if(v===null||v===''||Number.isNaN(n)) return '<td class="num" style="color:#9aa7ad">—</td>';
+    const pct = Math.max(4, Math.min(100, n*100));
+    const c = n>=0.7 ? 'var(--c1)' : (n>=0.4 ? 'var(--c3)' : 'var(--c6)');
+    return `<td class="num"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end">
+      <span style="width:30px;text-align:right">${fmtShort(n)}</span>
+      <span class="bar" style="width:44px"><i style="width:${pct}%;background:${c}"></i></span></div></td>`;
+  };
+  return `<tr>
+    <td><span class="rank ${i<3?'top':''}">${i+1}</span></td>
+    <td class="pep">${r.peptide}</td>
+    <td class="hla">${r.allele}</td>
+    <td class="gene">${r.gene||'—'}</td>
+    <td><span class="tag n">${r.event_type||'—'}</span></td>
+    <td class="num"><div style="display:flex;align-items:center;gap:6px;justify-content:flex-end">
+      <b>${fmt(r.sixtool_score)}</b>
+      <span class="bar ${cls}" style="width:56px"><i style="width:${Math.round(sc*100)}%"></i></span></div></td>
+    ${cell(r.esm2_score)}${cell(r.mhcflurry_score)}${cell(r.netmhcpan_score)}
+    ${cell(r.mixmhcpred_score)}${cell(r.prime_score)}${cell(r.mhcnuggets_score)}
+  </tr>`;
+}).join('');
+
+// 权重
+const wcolors = {esm2:'var(--c1)', mhcflurry:'var(--c2)', netmhcpan:'var(--c3)',
+  mixmhcpred:'var(--c8)', prime:'var(--c7)', mhcnuggets:'var(--c6)', splicing:'var(--c4)'};
+const wnames = {esm2:'ESM-2 免疫原性', mhcflurry:'MHCflurry', netmhcpan:'NetMHCpan',
+  mixmhcpred:'MixMHCpred', prime:'PRIME', mhcnuggets:'MHCnuggets', splicing:'剪接 dPSI'};
+document.getElementById('weights').innerHTML = Object.entries(DATA.weights)
+  .sort((a,b)=>b[1]-a[1])
+  .map(([k,v])=>`<div class="wrow"><div class="wl">${wnames[k]||k}</div>
+    <div class="wbar"><i style="width:${v*100/0.28*100/100*100}%;width:${(v/0.28*100).toFixed(0)}%;background:${wcolors[k]||'var(--c1)'}"></i></div>
+    <div class="wv">${(v*100).toFixed(0)}%</div></div>`).join('');
+
+// Top20 画像
+const profile = DATA.tools.map(([key,name,role])=>{
+  const vals = DATA.top20.map(r=>Number(r[key])).filter(v=>!Number.isNaN(v));
+  const m = vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : 0;
+  return {name, role, m};
+});
+document.getElementById('profile').innerHTML = profile.map(p=>{
+  const c = p.m>=0.7 ? 'var(--c1)' : (p.m>=0.4 ? 'var(--c3)' : 'var(--c6)');
+  return `<div class="brow"><div class="bl">${p.name}</div>
+    <div class="bar"><i style="width:${(p.m*100).toFixed(0)}%;background:${c}"></i></div>
+    <div class="bv">${p.m.toFixed(2)}</div></div>`;
+}).join('');
+
+// 分位数分布（融合分是加权复合分，绝对值受低量级工具拉低，按排名口径读）
+const dist = [
+  ['Top 1% 门槛', s.p01, 'var(--c1)'],
+  ['Top 5% 门槛', s.p05, 'var(--c1)'],
+  ['Top 10% 门槛', s.p10, 'var(--c2)'],
+  ['中位数', s.median, 'var(--c3)'],
+  ['平均值', s.avg, 'var(--c6)'],
+  ['最高分', s.max, 'var(--c1)'],
+];
+const dmax = Math.max(...dist.map(d=>d[1]), 0.001);
+document.getElementById('dist').innerHTML = dist.map(([l,v,c])=>
+  `<div class="brow"><div class="bl">${l}</div>
+   <div class="bar"><i style="width:${(v/dmax*100).toFixed(1)}%;background:${c}"></i></div>
+   <div class="bv">${v.toFixed(3)}</div></div>`).join('');
+
+// 基因/HLA/事件
+function renderBars(id, arr, color){
+  const max = Math.max(...arr.map(x=>x[1]), 1);
+  document.getElementById(id).innerHTML = arr.map(([l,v])=>
+    `<div class="brow"><div class="bl">${l}</div>
+     <div class="bar"><i style="width:${(v/max*100).toFixed(1)}%;background:${color}"></i></div>
+     <div class="bv">${v}</div></div>`).join('');
+}
+renderBars('genes', DATA.genes, 'var(--c1)');
+renderBars('alleles', DATA.alleles, 'var(--c8)');
+renderBars('events', DATA.events, 'var(--c4)');
+</script>
+</body>
+</html>

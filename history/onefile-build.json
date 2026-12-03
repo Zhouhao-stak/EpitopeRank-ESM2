@@ -1,0 +1,16 @@
+{
+  "built_at_utc": "2026-12-02T11:10:16.040034+00:00",
+  "file": "dist\\EpitopeRank-Desktop-ESM2.exe",
+  "bytes": 92833733,
+  "sha256": "b62a5880bd94422b937ad98814c9885baf61c9578fe58b8fa2d7353d3e0066c4",
+  "python": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+  "spec": "packaging/EpitopeRank-Desktop-OneFile.spec",
+  "tests": "27 passed",
+  "frozen_backend_smoke": "passed; health, UI, OpenCC, logo, peptide capabilities",
+  "archive_checks": {
+    "required_assets": true,
+    "private_dotenv_bundled": false
+  },
+  "portable_removed": true,
+  "gui_visual_test": false
+}

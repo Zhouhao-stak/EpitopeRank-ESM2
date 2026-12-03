@@ -1,0 +1,28 @@
+{
+  "gates": {"offline_mode": true, "commercial_mode": false},
+  "jobs": {
+    "timeout_sec": 30.0,
+    "max_retries": 2,
+    "retry_backoff_sec": 0.5,
+    "max_concurrent": 4,
+    "seed": 1729
+  },
+  "scoring": {
+    "ic50_cap_nm": 50000.0,
+    "half_life_k_hours": 2.0,
+    "dimension_weights": {"EL": 0.40, "IMMUNOGENICITY": 0.25, "BA": 0.15, "STABILITY": 0.10, "PROCESSING": 0.10}
+  },
+  "tools": {
+    "netmhcpan_byob": {
+      "executable_path": null,
+      "model_version": "unconfigured",
+      "supported_lengths": [],
+      "supported_alleles": []
+    },
+    "esm2_immunogenicity": {
+      "model_version": "unconfigured",
+      "supported_lengths": [],
+      "supported_alleles": []
+    }
+  }
+}

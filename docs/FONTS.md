@@ -1,49 +1,13 @@
-# 字体使用与授权说明
+# 字体使用与分发记录
 
-本文件记录 EpitopeRank 的字体来源、授权状态与打包策略，用于商用合规自查。
+核对日期：2026-12-02。
 
-## 结论
+前端没有 `@font-face` 或远程字体下载，也没有自带 TTF/OTF/WOFF。CSS 中的 Segoe UI、微软雅黑、苹方等只是请求使用用户设备已有字体，不复制字体文件，不能据此宣称这些商业字体可以自由再分发。
 
-**项目不分发任何字体文件，也不从网络加载字体。** 界面、报告与图表只引用
-操作系统已安装的字体；打包产物里曾被包含的第三方字体均为自由授权，且已裁剪
-到最小集合。不存在需要付费授权的字体。
+微软允许网页通过 CSS 字体栈指定设备已有的系统字体；复制系统字体进安装包则需另行核对授权：[微软字体分发 FAQ](https://learn.microsoft.com/en-us/typography/fonts/font-faq)。
 
-## 逐项核实
+绘图通过 Matplotlib 使用 DejaVu Sans，数学公式使用 DejaVu Sans 字形集合。桌面打包限制为 DejaVu 字体与许可证文本，不再顺带收集 Computer Modern、STIX、LastResort 等字体。DejaVu 允许商业软件随包分发，但须保留版权和许可，不可单独出售字体：[上游完整许可](https://github.com/dejavu-fonts/dejavu-fonts/blob/master/LICENSE)。安装包中的 `LICENSE_DEJAVU` 必须保留。
 
-| 位置 | 使用方式 | 授权 | 是否随产品分发 |
-|---|---|---|---|
-| Web 界面 `--font-sans` / `--font-mono` | `system-ui`、`-apple-system`、`Segoe UI`、`Microsoft YaHei`、Arial、Consolas 等**系统字体栈** | 由操作系统授权，调用已安装字体无需额外授权 | 否，仅字体名 |
-| HTML 报告 CSS | 同上系统字体栈 | 同上 | 否 |
-| PDF 报告（reportlab） | Helvetica 等 PDF 标准 14 字体，只写字体名与内置 AFM 度量 | PDF 规范标准字体，不嵌入字形 | 否 |
-| 图表（matplotlib） | 默认 DejaVu Sans | DejaVu / Bitstream Vera 自由许可，允许商用与再分发 | 仅保留必需字形文件 |
-| 演示视频字幕生成脚本 | 本机 `C:/Windows/Fonts/msyh.ttc` 渲染像素 | Windows 系统字体，创作输出物不视为字体再分发 | 否，脚本不进交付包 |
+PDF 当前使用 ReportLab 的标准字体或 CID 字体映射，不额外嵌入 Windows 中文字体。ReportLab 的 AFM 和许可文本继续保留。
 
-## 冗余字体裁剪
-
-`packaging/EpitopeRank-Desktop-OneFile.spec` 原先通过
-`collect_data_files("matplotlib")` 与 `collect_data_files("reportlab")` 把两个库
-的全部字体数据打进 exe：matplotlib 101 个文件约 8.46 MB、reportlab 25 个文件
-约 1.06 MB，其中绝大多数（DejaVu Serif、STIX、mathtext cm 系列、LastResortHE、
-reportlab 样例 TTF/PFB）本项目从不加载。
-
-现由 `_drop_fonts()` 保守裁剪，只移除两类确定不会被加载的文件：
-
-1. matplotlib 的 `DejaVuSerif*` 系列（默认字体是 DejaVu Sans）；
-2. reportlab 的样例轮廓字体（`.pfb` / `.ttf`），PDF 只使用标准 14 字体的
-   AFM 度量。
-
-**必须保留** DejaVu Sans、`LastResortHE-Regular.ttf`、STIX/cm 系列与全部
-AFM：matplotlib 的 `font_manager.py` 硬编码按路径打开
-`fonts/ttf/LastResortHE-Regular.ttf` 作为兜底字体，mathtext 也可能回退到
-STIX/cm。曾尝试将其一并删除，结果 `generate_figures` 抛
-`FileNotFoundError`、图表目录为空。因此裁剪后必须做「出图 + HTML/PDF 报告」
-的端到端冒烟，不能只看包体积。
-
-## 维护约定
-
-- 新增字体时，**不要**把 `.ttf` / `.otf` / `.woff` 放进仓库或交付包；
-  优先使用系统字体栈。
-- 若确需自带字体，必须选用 SIL OFL 1.1 / Apache-2.0 / CC0 等允许商用的字体，
-  并把许可证原文一并放入 `docs/licenses/`，同时更新本文件。
-- 禁止在代码里引用微软雅黑等商业字体文件并将其复制到分发目录；
-  只可按字体名调用用户系统已安装的副本。
+已按单文件 spec 重新构建 `dist/EpitopeRank-Desktop-ESM2.exe`，归档检查确认字体文件仅包含 DejaVu 系列，未再收集 STIX、Computer Modern 或 LastResort 字体；旧 portable 版本已删除。构建记录及 SHA-256 见 `history/onefile-build.json`。

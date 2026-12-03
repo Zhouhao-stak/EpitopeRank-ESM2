@@ -12,21 +12,27 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-#: Class-I loci handled by the IEDB MHC-I tools.
+#: Class-I loci handled by the IEDB / MHC-I tools (classical A/B/C + non-classical E/F/G).
 CLASS_I_LOCI = ("A", "B", "C", "E", "F", "G")
 #: Class-II loci handled by the IEDB MHC-II tools.
 CLASS_II_LOCI = ("DRB1", "DRB3", "DRB4", "DRB5", "DQA1", "DQB1", "DPA1", "DPB1")
 
-#: Two-field (allele group + protein) class-I name, e.g. ``HLA-A*02:01``.
-_CLASS_I_RE = re.compile(r"^HLA-(?P<locus>[ABC])\*(?P<group>\d{2,3}):(?P<protein>\d{2,3})$")
+#: Two-field (allele group + protein) class-I name, e.g. ``HLA-A*02:01``, ``HLA-E*01:01``.
+_CLASS_I_RE = re.compile(r"^HLA-(?P<locus>[ABCEFG])\*(?P<group>\d{2,3}):(?P<protein>\d{2,3})$")
 #: Class-II single-chain name, e.g. ``HLA-DRB1*15:01``.
 _CLASS_II_RE = re.compile(
     r"^HLA-(?P<locus>DRB[1-5]|DQA1|DQB1|DPA1|DPB1)"
     r"\*(?P<group>\d{2,3}):(?P<protein>\d{2,3})$"
 )
-#: Class-II alpha/beta pair, e.g. ``DPA1*01:03/DPB1*04:01``.
+#: Class-II alpha/beta pair, e.g. ``DPA1*01:03/DPB1*04:01`` (also accepts 3/4-field inputs).
 _CLASS_II_PAIR_RE = re.compile(
-    r"^(?:HLA-)?(?P<alpha>(?:DQA1|DPA1)\*\d{2,3}:\d{2,3})/(?P<beta>(?:DQB1|DPB1)\*\d{2,3}:\d{2,3})$"
+    r"^(?:HLA-)?(?P<alpha_locus>DQA1|DPA1)\*(?P<alpha_fields>\d{2,3}(?::\d{1,3}){1,3}[A-Z]?)"
+    r"/(?:HLA-)?(?P<beta_locus>DQB1|DPB1)\*(?P<beta_fields>\d{2,3}(?::\d{1,3}){1,3}[A-Z]?)$"
+)
+#: Multi-field single allele (2-, 3-, or 4-field with optional expression suffix).
+_MULTI_FIELD_RE = re.compile(
+    r"^(?P<locus>[A-Z0-9]+)\*(?P<group>\d{2,3}):(?P<protein>\d{1,3})"
+    r"(?::(?P<syn>\d{1,3}))?(?::(?P<noncoding>\d{1,3}))?(?P<suffix>[NLSQAGP])?$"
 )
 
 #: Curated, partial HLA supertype map (Sidney et al. 2008 class-I supertypes).
@@ -83,64 +89,140 @@ class HlaError(ValueError):
 
 @dataclass(frozen=True)
 class HlaAllele:
-    """A validated allele with its locus and MHC class."""
+    """A validated allele with its locus, MHC class, resolution and raw input."""
 
     name: str
     locus: str
     mhc_class: int
     supertype: str | None = None
+    raw_input: str = ""
+    resolution: str = "4-digit"
+    normalizer: str = "builtin"
 
     def as_dict(self) -> dict[str, object]:
-        """导出等位基因名、基因座、MHC 类别与（若已知）超型。"""
+        """导出等位基因名、基因座、MHC 类别、分辨率、原始输入与（若已知）超型。"""
         return {
             "allele": self.name,
+            "raw_input": self.raw_input or self.name,
+            "resolution": self.resolution,
+            "normalizer": self.normalizer,
             "locus": self.locus,
             "mhc_class": self.mhc_class,
             "supertype": self.supertype,
         }
 
 
-# 中文备注：肽预测：规范化HLA 型别（参数：value、strict）
-def normalize_allele(value: object, *, strict: bool = True) -> str:
-    """Return the canonical IEDB name, e.g. ``HLA-A*02:01``.
+def _fold_two_field(fields: str) -> str:
+    """将 2/3/4-field（如 ``02:01:01:01`` 或 ``02:1``）折叠为预测器所需的 2-field（``02:01``）。"""
+    clean = re.sub(r"[A-Z]+$", "", fields.strip().upper())
+    parts = clean.split(":")
+    if len(parts) < 2:
+        raise HlaError(f"allele needs at least two fields: {fields!r}")
+    group, protein = parts[0], parts[1]
+    if len(protein) == 1:
+        protein = protein.zfill(2)
+    return f"{group}:{protein}"
 
-    Accepts the common shorthands ``A*02:01``, ``HLA-A*02:1`` (single-digit
-    protein field) and class-II alpha/beta pairs.  With ``strict=False`` a
-    non-conforming string is returned stripped and uppercased instead of
-    raising, which is convenient for user-facing form validation.
-    """
+
+def _try_mhcgnomes(raw_value: str) -> tuple[str, str] | None:
+    """优先调用已安装的 ``mhcgnomes`` 解析并折叠为 2-field；未安装或不可解析时返回 None。"""
+    try:
+        import mhcgnomes  # type: ignore[import-not-found]
+    except ImportError:
+        return None
+    try:
+        parsed = mhcgnomes.parse(raw_value, raise_on_error=False)
+        if parsed is None:
+            return None
+        # 处理 Class-II alpha/beta 配对（Pair）
+        if hasattr(parsed, "alpha") and hasattr(parsed, "beta") and parsed.alpha and parsed.beta:
+            a_gene = str(getattr(parsed.alpha, "gene_name", "") or "").upper()
+            b_gene = str(getattr(parsed.beta, "gene_name", "") or "").upper()
+            a_fields = getattr(parsed.alpha, "allele_fields", None) or ()
+            b_fields = getattr(parsed.beta, "allele_fields", None) or ()
+            if a_gene in {"DQA1", "DPA1"} and b_gene in {"DQB1", "DPB1"} and len(a_fields) >= 2 and len(b_fields) >= 2:
+                af = f"{str(a_fields[0]).zfill(2)}:{str(a_fields[1]).zfill(2)}"
+                bf = f"{str(b_fields[0]).zfill(2)}:{str(b_fields[1]).zfill(2)}"
+                return f"HLA-{a_gene}*{af}/{b_gene}*{bf}", "mhcgnomes"
+        gene_name = str(getattr(parsed, "gene_name", "") or "").upper()
+        fields = getattr(parsed, "allele_fields", None) or ()
+        if gene_name and len(fields) >= 2:
+            f0 = str(fields[0])
+            f1 = str(fields[1]).zfill(2) if len(str(fields[1])) == 1 else str(fields[1])
+            candidate = f"HLA-{gene_name}*{f0}:{f1}"
+            if _CLASS_I_RE.match(candidate) or _CLASS_II_RE.match(candidate):
+                return candidate, "mhcgnomes"
+    except Exception:  # noqa: BLE001 - fall back to builtin parser cleanly
+        return None
+    return None
+
+
+def _normalize_with_source(value: object, *, strict: bool = True) -> tuple[str, str]:
+    """内部规范化：返回 ``(canonical_2field_name, normalizer_name)``。"""
     if not isinstance(value, str):
         raise HlaError("allele must be a string")
     raw = "".join(value.split()).upper()
     if not raw:
         raise HlaError("allele is empty")
-    raw = raw.replace("HLA-", "")
-    pair = _CLASS_II_PAIR_RE.match(raw)
+    mg = _try_mhcgnomes(raw)
+    if mg is not None:
+        return mg
+    stripped = raw.replace("HLA-", "")
+    pair = _CLASS_II_PAIR_RE.match(stripped)
     if pair:
-        return f"HLA-{pair.group('alpha')}/{pair.group('beta')}"
-    if "*" not in raw:
+        alpha = f"{pair.group('alpha_locus')}*{_fold_two_field(pair.group('alpha_fields'))}"
+        beta = f"{pair.group('beta_locus')}*{_fold_two_field(pair.group('beta_fields'))}"
+        return f"HLA-{alpha}/{beta}", "builtin"
+    if "*" not in stripped:
         raise HlaError(f"allele must include a '*' separator: {value!r}")
-    locus, _, rest = raw.partition("*")
+    match = _MULTI_FIELD_RE.match(stripped)
+    if match:
+        locus_name = match.group("locus")
+        group = match.group("group")
+        protein = match.group("protein")
+        if len(protein) == 1:
+            protein = protein.zfill(2)
+        candidate = f"HLA-{locus_name}*{group}:{protein}"
+        if _CLASS_I_RE.match(candidate) or _CLASS_II_RE.match(candidate):
+            return candidate, "builtin"
+        if strict:
+            raise HlaError(
+                f"unsupported HLA allele {value!r}; use two-/three-/four-field names such as "
+                "HLA-A*02:01, HLA-A*02:01:01:01, HLA-E*01:01 or HLA-DRB1*15:01"
+            )
+        return candidate, "builtin"
+    locus_name, _, rest = stripped.partition("*")
     group, _, protein = rest.partition(":")
     if not protein:
         raise HlaError(f"allele needs at least two fields, e.g. A*02:01: {value!r}")
-    # Normalise the protein field to two digits (02:1 -> 02:01).
-    if len(protein) == 1:
-        protein = protein.zfill(2)
-    candidate = f"HLA-{locus}*{group}:{protein}"
+    candidate = f"HLA-{locus_name}*{_fold_two_field(rest)}"
     if _CLASS_I_RE.match(candidate) or _CLASS_II_RE.match(candidate):
-        return candidate
+        return candidate, "builtin"
     if strict:
         raise HlaError(
             f"unsupported HLA allele {value!r}; use two-field names such as "
             "HLA-A*02:01 or HLA-DRB1*15:01"
         )
-    return candidate
+    return candidate, "builtin"
+
+
+# 中文备注：肽预测：规范化HLA 型别（参数：value、strict）
+def normalize_allele(value: object, *, strict: bool = True) -> str:
+    """Return the canonical 2-field name, e.g. ``HLA-A*02:01``.
+
+    Prefers ``mhcgnomes`` when installed and falls back seamlessly to the
+    built-in parser. Accepts 2-, 3-, and 4-field names (folding e.g.
+    ``HLA-A*02:01:01:01`` to ``HLA-A*02:01``), classical & non-classical
+    class-I loci (``A/B/C/E/F/G``), common shorthands ``A*02:01`` /
+    ``HLA-A*02:1``, and class-II alpha/beta pairs.
+    """
+    canonical, _ = _normalize_with_source(value, strict=strict)
+    return canonical
 
 
 # 中文备注：肽预测：辅助处理MHCclass（参数：allele）
 def mhc_class(allele: str) -> int:
-    """1 for A/B/C, 2 for DR/DQ/DP."""
+    """1 for A/B/C/E/F/G, 2 for DR/DQ/DP."""
     name = normalize_allele(allele)
     if _CLASS_I_RE.match(name):
         return 1
@@ -156,13 +238,17 @@ def locus(allele: str) -> str:
 
 
 def describe(allele: str) -> HlaAllele:
-    """标准化等位基因名并返回含基因座、MHC 类别、超型的完整描述。"""
-    name = normalize_allele(allele)
+    """标准化等位基因名并返回含基因座、MHC 类别、分辨率、原始输入与超型的完整描述。"""
+    raw_text = str(allele).strip() if isinstance(allele, str) else ""
+    name, normalizer_name = _normalize_with_source(allele)
     return HlaAllele(
         name=name,
         locus=locus(name),
         mhc_class=mhc_class(name),
         supertype=SUPERTYPES.get(name),
+        raw_input=raw_text or name,
+        resolution="4-digit",
+        normalizer=normalizer_name,
     )
 
 

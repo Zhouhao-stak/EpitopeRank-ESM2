@@ -16,30 +16,25 @@ import matplotlib
 
 matplotlib.use("Agg")
 
+matplotlib.rcParams["mathtext.fontset"] = "dejavusans"  # 数学公式复用可随包分发的 DejaVu 字体。
+
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import FancyArrowPatch, Rectangle
-from epitoperank.analysis.visualization import save_figure_files
-
-COLOR_UP = "#D55E00"
-COLOR_DOWN = "#0072B2"
-COLOR_NEUTRAL = "#999999"
-COLOR_HIGHLIGHT = "#CC79A7"
-COLOR_GRID = "#DDDDDD"
-
-plt.rcParams.update(
-    {
-        "figure.dpi": 100,
-        "savefig.dpi": 300,
-        "font.size": 10,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.grid": True,
-        "grid.color": COLOR_GRID,
-        "grid.linewidth": 0.6,
-        "axes.axisbelow": True,
-    }
+# 配色与 rcParams 统一由 visualization 模块提供（单一事实源），本模块只消费。
+# 旧版本在此自带一套 Okabe-Ito 深色常量，已随单色系浅色主题一并移除。
+from epitoperank.analysis.visualization import (
+    COLOR_AXIS,
+    COLOR_DOWN,
+    COLOR_GRID,
+    COLOR_HIGHLIGHT,
+    COLOR_NEUTRAL,
+    COLOR_TEXT_MUTED,
+    COLOR_UP,
+    SERIES,
+    SERIES_DEEP,
+    save_figure_files,
 )
 
 
@@ -82,7 +77,7 @@ def plot_dpsi_waterfall(candidates: Sequence[dict[str, Any]], output_dir: Path, 
     ax.barh(ypos, values, color=colors, alpha=0.85, height=0.72)
     ax.set_yticks(ypos)
     ax.set_yticklabels(labels, fontsize=8)
-    ax.axvline(0, color="#333333", lw=0.8)
+    ax.axvline(0, color="#7C8FA0", lw=0.8)
     for threshold in (0.1, -0.1):
         ax.axvline(threshold, color=COLOR_NEUTRAL, lw=0.8, ls=":")
     ax.set_xlabel("delta PSI (group2 - group1)")
@@ -110,7 +105,7 @@ def plot_dpsi_ecdf(candidates: Sequence[dict[str, Any]], output_dir: Path) -> Pa
     ordered = np.sort(values)
     ecdf = np.arange(1, ordered.size + 1) / ordered.size
     ax.step(ordered, ecdf, where="post", color=COLOR_DOWN, lw=1.6, label="ECDF of delta PSI")
-    ax.axvline(0, color="#333333", lw=0.8)
+    ax.axvline(0, color="#7C8FA0", lw=0.8)
     for threshold, text in ((0.1, "|dPSI|>0.1"), (-0.1, "")):
         ax.axvline(threshold, color=COLOR_UP, lw=0.9, ls="--")
         if text:
@@ -202,7 +197,7 @@ def plot_score_components(candidates: Sequence[dict[str, Any]], output_dir: Path
         return _placeholder(fig, ax, "No score components available", output_dir, "score_components")
     labels = [_label(c) for c, _ in rows][::-1]
     keys = ["significance", "effect", "biology", "literature"]
-    colors = [COLOR_DOWN, COLOR_UP, "#009E73", COLOR_HIGHLIGHT]
+    colors = [COLOR_DOWN, COLOR_UP, SERIES_DEEP[6], COLOR_HIGHLIGHT]
     left = np.zeros(len(rows))
     ypos = np.arange(len(rows))
     for key, color in zip(keys, colors):
@@ -235,7 +230,7 @@ def plot_sample_composition(samples: Sequence[dict[str, Any]], output_dir: Path)
     if not groups:
         return _placeholder(fig, axes[0], "No sample metadata", output_dir, "sample_composition")
     ax = axes[0]
-    palette = [COLOR_DOWN, COLOR_UP, "#009E73", COLOR_HIGHLIGHT, "#F0E442"]
+    palette = [COLOR_DOWN, COLOR_UP, SERIES_DEEP[6], COLOR_HIGHLIGHT, SERIES[3]]
     wedges, _labels, autotexts = ax.pie(
         groups.values(),
         labels=groups.keys(),
@@ -266,13 +261,13 @@ def plot_event_schematic(output_dir: Path) -> Path:
     """Classic schematic of the five alternative splicing event classes."""
     fig = Figure(figsize=(7.4, 8.6))
     axes = fig.subplots(5, 1)
-    constitutive = "#56B4E9"
+    constitutive = SERIES_DEEP[1]
     alternative = COLOR_UP
-    intron_color = "#CCCCCC"
+    intron_color = "#DCE6EC"
 
     def _exon(ax, x, width, color, height=0.34, y=0.4):
         """在指定位置绘制一个外显子矩形块。"""
-        ax.add_patch(Rectangle((x, y), width, height, facecolor=color, edgecolor="#333333", lw=0.8))
+        ax.add_patch(Rectangle((x, y), width, height, facecolor=color, edgecolor=COLOR_AXIS, lw=0.8))
 
     def _line(ax, x0, x1, y=0.57):
         """绘制连接各外显子的水平转录本连线。"""
@@ -308,19 +303,19 @@ def plot_event_schematic(output_dir: Path) -> Path:
             _exon(ax, 0.6, 1.6, constitutive)
             _exon(ax, 4.0, 2.2, alternative)
             _exon(ax, 4.6, 1.6, "white", height=0.34, y=0.4)
-            ax.add_patch(Rectangle((4.0, 0.4), 0.6, 0.34, facecolor=alternative, edgecolor="#333333", lw=0.8, hatch="//"))
+            ax.add_patch(Rectangle((4.0, 0.4), 0.6, 0.34, facecolor=alternative, edgecolor=COLOR_AXIS, lw=0.8, hatch="//"))
             _exon(ax, 7.8, 1.6, constitutive)
         elif kind == "a3ss":
             _line(ax, 0.4, 9.6)
             _exon(ax, 0.6, 1.6, constitutive)
             _exon(ax, 4.0, 2.2, alternative)
-            ax.add_patch(Rectangle((5.6, 0.4), 0.6, 0.34, facecolor=alternative, edgecolor="#333333", lw=0.8, hatch="//"))
+            ax.add_patch(Rectangle((5.6, 0.4), 0.6, 0.34, facecolor=alternative, edgecolor=COLOR_AXIS, lw=0.8, hatch="//"))
             _exon(ax, 7.8, 1.6, constitutive)
         else:  # ri
             _line(ax, 0.4, 9.6)
             _exon(ax, 0.6, 1.6, constitutive)
-            ax.add_patch(Rectangle((3.6, 0.4), 2.6, 0.34, facecolor=intron_color, edgecolor="#333333", lw=0.8, hatch=".."))
-            ax.text(4.9, 0.57, "intron retained", ha="center", va="center", fontsize=8, color="#444444")
+            ax.add_patch(Rectangle((3.6, 0.4), 2.6, 0.34, facecolor=intron_color, edgecolor=COLOR_AXIS, lw=0.8, hatch=".."))
+            ax.text(4.9, 0.57, "intron retained", ha="center", va="center", fontsize=8, color=COLOR_TEXT_MUTED)
             _exon(ax, 7.8, 1.6, constitutive)
     fig.suptitle("Alternative splicing event classes detected by EpitopeRank", y=0.995, fontweight="bold")
     fig.tight_layout(rect=(0, 0, 1, 0.985))

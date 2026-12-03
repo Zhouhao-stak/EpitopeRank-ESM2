@@ -25,9 +25,9 @@ _HTML = """<!DOCTYPE html>
 <script>
 (function(){
   try {
-    var pref = localStorage.getItem('epitoperank.theme') || 'light';
-    var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    // 单一浅色主题：不再读取主题偏好，历史 localStorage 中的 dark 值一律忽略。
+    document.documentElement.dataset.theme = 'light';
+    localStorage.removeItem('epitoperank.theme');
     if (localStorage.getItem('epitoperank.sidebar') === 'compact') {
       document.documentElement.classList.add('sidebar-compact');
     }
@@ -38,60 +38,73 @@ _HTML = """<!DOCTYPE html>
 /* ==========================================================================
    EpitopeRank · Immuno-Lab design system
    One consolidated stylesheet (replaces the stacked legacy theme layers).
-   Palette: teal (splicing / ESM-2) -> sky -> indigo (AI), rose for
-   immunogenic signal, on calm slate surfaces. Light + dark themes.
+   Palette: single-hue deep teal for structure and primary actions, one cool
+   slate accent, one warm brown reserved for warnings, everything else on a
+   neutral grey scale. Light theme only.
    字体策略：只引用系统自带字体，不打包任何字体文件。
    ========================================================================== */
+/* 单色系设计（Deep Teal + 中性灰），面向投资人与医院场景：
+   一个主色、一个冷灰蓝辅助、一个暖棕警示，其余全部走中性灰阶。
+   不做多彩渐变与彩色光晕，避免“演示稿感”，保持克制、专业、可信。 */
 :root, html[data-theme="light"] {
   color-scheme: light;
-  --bg: #f2f5f9;
-  --bg-glow-a: rgba(20,184,166,.10);
-  --bg-glow-b: rgba(99,102,241,.08);
+  --bg: #fafbfb;
+  --bg-glow-a: rgba(20,92,84,.05);
+  --bg-glow-b: rgba(51,86,110,.04);
   --surface: #ffffff;
-  --surface-2: #f6f8fb;
-  --surface-3: #edf1f7;
-  --surface-hover: #f2f6fb;
-  --border: #e3e8ef;
-  --border-strong: #cdd5e0;
-  --text: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #6b7a90;
-  --accent: #0d9488;
-  --accent-hover: #0f766e;
-  --accent-strong: #115e59;
-  --accent-soft: rgba(13,148,136,.09);
-  --accent-ring: rgba(13,148,136,.22);
-  --ai: #6366f1;
-  --ai-soft: rgba(99,102,241,.10);
-  --sky: #0284c7;
-  --sky-soft: rgba(2,132,199,.10);
-  --secondary: #059669;
-  --success-soft: rgba(5,150,105,.10);
-  --warning: #c2710c;
-  --warning-soft: rgba(217,119,6,.11);
-  --danger: #e11d48;
-  --danger-soft: rgba(225,29,72,.09);
-  --brand-grad: linear-gradient(135deg,#14b8a6 0%,#0ea5e9 52%,#6366f1 100%);
-  --btn-primary-bg: linear-gradient(180deg,#14a394 0%,#0d9488 100%);
-  --btn-primary-hover: linear-gradient(180deg,#0f978a 0%,#0b8076 100%);
+  --surface-2: #f5f7f8;
+  --surface-3: #eceff1;
+  --surface-hover: #f4f7f7;
+  --border: #e4e8ea;
+  --border-strong: #d0d7db;
+  --text: #1f2d33;
+  --text-secondary: #4e5f66;
+  --text-muted: #66737a;
+  --accent: #145c54;
+  --accent-hover: #0f4a44;
+  --accent-strong: #0c3b36;
+  --accent-soft: #edf4f3;
+  --accent-ring: rgba(20,92,84,.20);
+  --ai: #33566e;
+  --ai-soft: #eef3f6;
+  --sky: #2f5f7a;
+  --sky-soft: #edf3f6;
+  --secondary: #2e6b57;
+  --success-soft: #edf4f1;
+  --warning: #8c6220;
+  --warning-soft: #f8f2e7;
+  --danger: #a6473f;
+  --danger-soft: #f8edec;
+  --brand-grad: linear-gradient(135deg,#145c54 0%,#33566e 100%);
+  --btn-primary-bg: #145c54;
+  --btn-primary-hover: #0f4a44;
   --btn-primary-fg: #ffffff;
-  --btn-primary-shadow: 0 1px 2px rgba(13,148,136,.25), 0 6px 16px -6px rgba(13,148,136,.55);
+  --btn-primary-shadow: 0 1px 2px rgba(20,92,84,.22), 0 6px 14px -6px rgba(20,92,84,.28);
   --input-bg: #ffffff;
-  --table-head: #f7f9fc;
-  --row-hover: #f3f8fc;
-  --topbar-bg: rgba(242,245,249,.80);
-  --overlay: rgba(15,23,42,.42);
-  --sidebar-bg: linear-gradient(185deg,#0b1628 0%,#0c1a30 55%,#101a36 100%);
-  --sidebar-text: #a9b6cb;
-  --sidebar-strong: #f8fafc;
-  --sidebar-muted: #5f6f88;
-  --sidebar-line: rgba(255,255,255,.06);
-  --sidebar-hover: rgba(255,255,255,.05);
-  --sidebar-active: rgba(45,212,191,.13);
-  --sidebar-active-line: rgba(94,234,212,.32);
-  --hero-bg: radial-gradient(120% 140% at 0% 0%, #0f2b46 0%, #0b1f36 45%, #121a3d 100%);
-  --scroll-thumb: #c5cfdc;
-  --scroll-thumb-hover: #9fb0c5;
+  --table-head: #f5f7f8;
+  --row-hover: #f6f9f9;
+  --topbar-bg: rgba(250,251,251,.88);
+  --overlay: rgba(23,33,38,.32);
+  --sidebar-bg: linear-gradient(180deg,#ffffff 0%,#fbfcfc 100%);
+  --sidebar-text: #55656c;
+  --sidebar-strong: #1f2d33;
+  --sidebar-muted: #66737a;
+  --sidebar-line: rgba(31,45,51,.08);
+  --sidebar-hover: rgba(20,92,84,.05);
+  --sidebar-active: #edf4f3;
+  --sidebar-active-line: rgba(20,92,84,.26);
+  --hero-bg: linear-gradient(180deg,#fbfcfc 0%,#f4f7f8 100%);
+  --scroll-thumb: #dbe2e6;
+  --scroll-thumb-hover: #c3ced4;
+  /* 图表配色：同色系阶梯 + 中性灰 + 单个暖色强调（与 visualization.SERIES 同源） */
+  --chart-1: #145c54;
+  --chart-2: #3c7b70;
+  --chart-3: #6a9c92;
+  --chart-4: #9bbeb5;
+  --chart-5: #c3d7d2;
+  --chart-6: #7e8b95;
+  --chart-7: #a9743f;
+  --chart-8: #33566e;
   /* legacy tokens still referenced by inline styles across the markup/JS */
   --black: var(--text);
   --white: var(--surface);
@@ -105,65 +118,19 @@ _HTML = """<!DOCTYPE html>
   --font-mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
   --fs-xs: 12px; --fs-sm: 13px; --fs-base: 14px; --fs-xl: 28px;
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px;
-  --radius-sm: 9px;
-  --radius: 14px;
-  --radius-lg: 20px;
-  --shadow-xs: 0 1px 2px rgba(15,23,42,.05);
-  --shadow-sm: 0 1px 3px rgba(15,23,42,.06), 0 1px 2px rgba(15,23,42,.04);
-  --shadow: 0 10px 28px -10px rgba(15,23,42,.16), 0 2px 6px rgba(15,23,42,.05);
-  --shadow-lg: 0 30px 70px -18px rgba(15,23,42,.35);
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --shadow-xs: 0 1px 2px rgba(23,33,38,.05);
+  --shadow-sm: 0 1px 3px rgba(23,33,38,.06), 0 1px 2px rgba(23,33,38,.03);
+  --shadow: 0 8px 24px -16px rgba(23,33,38,.18), 0 1px 3px rgba(23,33,38,.04);
+  --shadow-lg: 0 24px 56px -28px rgba(23,33,38,.24);
   --ease: cubic-bezier(.16,1,.3,1);
   --motion-ease: cubic-bezier(.16,1,.3,1);
   --sidebar-w: 248px;
 }
-html[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #070b15;
-  --bg-glow-a: rgba(45,212,191,.07);
-  --bg-glow-b: rgba(129,140,248,.08);
-  --surface: #0e1525;
-  --surface-2: #121b2e;
-  --surface-3: #18223a;
-  --surface-hover: #152036;
-  --border: #1e2a42;
-  --border-strong: #2b3a58;
-  --text: #e7edf7;
-  --text-secondary: #a5b2c7;
-  --text-muted: #7586a0;
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-strong: #99f6e4;
-  --accent-soft: rgba(45,212,191,.10);
-  --accent-ring: rgba(45,212,191,.28);
-  --ai: #818cf8;
-  --ai-soft: rgba(129,140,248,.13);
-  --sky: #38bdf8;
-  --sky-soft: rgba(56,189,248,.12);
-  --secondary: #34d399;
-  --success-soft: rgba(52,211,153,.12);
-  --warning: #fbbf24;
-  --warning-soft: rgba(251,191,36,.12);
-  --danger: #fb7185;
-  --danger-soft: rgba(251,113,133,.12);
-  --btn-primary-bg: linear-gradient(180deg,#3ee0cb 0%,#22c3ae 100%);
-  --btn-primary-hover: linear-gradient(180deg,#6aeedb 0%,#2dd4bf 100%);
-  --btn-primary-fg: #04201c;
-  --btn-primary-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 20px -8px rgba(45,212,191,.55);
-  --input-bg: #0b1220;
-  --table-head: #111a2c;
-  --row-hover: #131d31;
-  --topbar-bg: rgba(7,11,21,.78);
-  --overlay: rgba(2,6,15,.66);
-  --sidebar-bg: linear-gradient(185deg,#060a14 0%,#070d1b 60%,#0a1024 100%);
-  --sidebar-line: rgba(255,255,255,.05);
-  --hero-bg: radial-gradient(120% 140% at 0% 0%, #0d2a3f 0%, #0a1a2e 45%, #141a40 100%);
-  --scroll-thumb: #26334d;
-  --scroll-thumb-hover: #34466a;
-  --shadow-xs: 0 1px 2px rgba(0,0,0,.35);
-  --shadow-sm: 0 1px 3px rgba(0,0,0,.4);
-  --shadow: 0 14px 34px -12px rgba(0,0,0,.6);
-  --shadow-lg: 0 34px 80px -16px rgba(0,0,0,.75);
-}
+/* 深色主题已移除：单色系浅色主题为唯一主题。
+   历史 data-theme="dark" 变量块在此删除，如需恢复请从 git 历史取回。 */
 
 /* ---------- Base ---------- */
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -196,8 +163,8 @@ code { font-family: var(--font-mono); font-size: .92em; padding: 1px 6px; border
   transition: transform .22s var(--ease), visibility .22s;
 }
 .sidebar::after { content: ""; position: absolute; inset: auto -40% -10% -40%; height: 260px; z-index: -1; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(45,212,191,.12), transparent); }
-.sidebar :focus-visible { outline-color: #5eead4; }
+  background: radial-gradient(closest-side, rgba(20,92,84,.06), transparent); }
+.sidebar :focus-visible { outline-color: var(--accent); }
 .brand { display: flex; align-items: center; gap: 12px; padding: 22px 20px 20px; border-bottom: 1px solid var(--sidebar-line); min-height: 78px; }
 .brand-mark { flex: none; width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; overflow: hidden;
   background: transparent;
@@ -219,16 +186,16 @@ code { font-family: var(--font-mono); font-size: .92em; padding: 1px 6px; border
 .nav-item:hover { color: var(--sidebar-strong); background: var(--sidebar-hover); }
 .nav-item:hover svg { transform: translateX(2px); }
 .nav-item.active { color: var(--sidebar-strong); background: transparent; }
-.nav-item.active svg { color: #5eead4; }
+.nav-item.active svg { color: var(--accent); }
 .nav-fluid-marker {
   position: absolute; left: 12px; top: 0; width: calc(100% - 24px); height: 42px; z-index: 0; pointer-events: none;
-  border-radius: 10px; background: linear-gradient(100deg, rgba(45,212,191,.18), rgba(99,102,241,.10));
-  border: 1px solid var(--sidebar-active-line); box-shadow: 0 6px 20px -8px rgba(45,212,191,.45);
+  border-radius: 10px; background: var(--sidebar-active);
+  border: 1px solid var(--sidebar-active-line); box-shadow: none;
   transition: transform .42s var(--ease), height .25s var(--ease), width .32s var(--ease);
 }
-.nav-fluid-marker::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: #5eead4; box-shadow: 0 0 12px #5eead4; }
+.nav-fluid-marker::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); box-shadow: none; }
 .sidebar-foot { margin-top: auto; padding: 14px 20px 0; font-size: 11px; color: var(--sidebar-muted); white-space: nowrap; display: flex; align-items: center; gap: 8px; }
-.sidebar-foot .pulse { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52,211,153,.15); flex: none; }
+.sidebar-foot .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); flex: none; }
 
 /* compact (icon-only) sidebar on desktop widths */
 @media (min-width: 769px) {
@@ -267,9 +234,6 @@ code { font-family: var(--font-mono); font-size: .92em; padding: 1px 6px; border
 .icon-btn:hover { color: var(--accent); border-color: var(--accent-ring); background: var(--accent-soft); }
 .icon-btn:active { transform: scale(.94); }
 .icon-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.theme-toggle .ico-moon { display: none; }
-html[data-theme="dark"] .theme-toggle .ico-sun { display: none; }
-html[data-theme="dark"] .theme-toggle .ico-moon { display: block; }
 .topbar-actions { display: flex; gap: 10px; align-items: center; }
 .content { max-width: 1480px; margin: 0 auto; padding: 30px 32px 64px; }
 .content:focus { outline: none; }
@@ -323,49 +287,47 @@ html[data-theme="dark"] .theme-toggle .ico-moon { display: block; }
   color: var(--text) !important; font-variant-numeric: tabular-nums; line-height: 1.15;
 }
 
-/* ---------- Hero / start guide ---------- */
+/* ---------- Hero / start guide（浅色单色系，无深色面板） ---------- */
 .start-guide {
   position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,1fr);
   align-items: center; gap: 36px; margin: 0 0 28px; padding: 38px 40px; min-height: 300px;
-  border-radius: var(--radius-lg); background: var(--hero-bg); color: #e6f4f1;
-  border: 1px solid rgba(255,255,255,.06); box-shadow: 0 24px 50px -24px rgba(11,31,54,.7);
+  border-radius: var(--radius-lg); background: var(--hero-bg); color: var(--text-secondary);
+  border: 1px solid var(--border); box-shadow: var(--shadow);
 }
 
 .start-guide::after {
-  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: .5;
-  background-image: linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px);
+  content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none; opacity: .6;
+  background-image: linear-gradient(rgba(38,51,63,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(38,51,63,.045) 1px, transparent 1px);
   background-size: 32px 32px; -webkit-mask-image: radial-gradient(ellipse at 70% 40%, #000 20%, transparent 75%); mask-image: radial-gradient(ellipse at 70% 40%, #000 20%, transparent 75%);
 }
 .start-guide > div, .start-guide ol { position: relative; z-index: 1; }
 .hero-eyebrow { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; padding: 5px 12px; border-radius: 999px;
-  font-size: 12px; font-weight: 600; letter-spacing: .04em; color: #99f6e4; background: rgba(45,212,191,.10); border: 1px solid rgba(94,234,212,.25); }
-.hero-eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #5eead4; box-shadow: 0 0 10px #5eead4; }
-.start-guide h2 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.2; font-weight: 700; letter-spacing: -.03em; color: #ffffff; max-width: 15em; text-wrap: balance; }
-.start-guide h2 em { font-style: normal; background: linear-gradient(90deg,#5eead4,#7dd3fc 50%,#a5b4fc); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.start-guide p { margin: 14px 0 24px; max-width: 34em; font-size: 14px; line-height: 1.75; color: #b6c8d6; }
+  font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--accent-strong); background: var(--accent-soft); border: 1px solid var(--accent-ring); }
+.hero-eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.start-guide h2 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.2; font-weight: 700; letter-spacing: -.03em; color: var(--text); max-width: 15em; text-wrap: balance; }
+.start-guide h2 em { font-style: normal; color: var(--accent); }
+.start-guide p { margin: 14px 0 24px; max-width: 34em; font-size: 14px; line-height: 1.75; color: var(--text-secondary); }
 .start-guide .btn { margin: 0 10px 8px 0; }
-.start-guide .btn-primary { background: linear-gradient(180deg,#5eead4,#2dd4bf); color: #042f2b; box-shadow: 0 10px 26px -10px rgba(45,212,191,.8); }
-.start-guide .btn-primary:hover { background: linear-gradient(180deg,#99f6e4,#5eead4); color: #042f2b; }
-.start-guide .btn-secondary { background: rgba(255,255,255,.06); color: #e2f3f0; border-color: rgba(255,255,255,.18); }
-.start-guide .btn-secondary:hover { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.32); }
+.start-guide .btn-secondary { background: #ffffff; color: var(--text-secondary); border-color: var(--border-strong); }
+.start-guide .btn-secondary:hover { background: var(--surface-2); color: var(--accent-strong); border-color: var(--accent-ring); }
 .start-guide ol {
   list-style: none; display: grid; gap: 14px; align-self: end; padding: 20px 22px; border-radius: var(--radius);
-  background: rgba(10,25,44,.82); border: 1px solid rgba(255,255,255,.12);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.08);
+  background: rgba(255,255,255,.78); border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
 }
-.start-guide li { display: flex; gap: 14px; align-items: flex-start; font-size: 12px; line-height: 1.5; color: #9fb4c4; }
+.start-guide li { display: flex; gap: 14px; align-items: flex-start; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
 .start-guide li b { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 700;
-  color: #5eead4; background: rgba(45,212,191,.12); border: 1px solid rgba(94,234,212,.22); font-variant-numeric: tabular-nums; }
-.start-guide strong { display: block; margin-bottom: 2px; font-size: 14px; font-weight: 600; color: #f1f5f9; }
-.hero-art { position: absolute; right: 0; top: 0; width: 58%; height: 100%; z-index: 0; pointer-events: none; opacity: .9; }
-.hero-art .exon { fill: rgba(45,212,191,.16); stroke: #5eead4; stroke-width: 1.4; }
-.hero-art .exon.alt { fill: rgba(129,140,248,.14); stroke: #a5b4fc; stroke-dasharray: 4 4; }
-.hero-art .intron { stroke: rgba(148,163,184,.45); stroke-width: 1.4; fill: none; }
-.hero-art .arc { fill: none; stroke: rgba(125,211,252,.55); stroke-width: 1.4; }
-.hero-art .arc.skip { stroke: #5eead4; stroke-width: 1.8; }
-.hero-art .signal { fill: none; stroke: #99f6e4; stroke-width: 2; stroke-linecap: round; stroke-dasharray: 22 520; stroke-dashoffset: -120; }
-.hero-art .bead { fill: #0b1f36; stroke: #7dd3fc; stroke-width: 1.5; }
-.hero-art .bead.hot { fill: #fb7185; stroke: #fecdd3; }
+  color: var(--accent-strong); background: var(--accent-soft); border: 1px solid var(--accent-ring); font-variant-numeric: tabular-nums; }
+.start-guide strong { display: block; margin-bottom: 2px; font-size: 14px; font-weight: 600; color: var(--text); }
+.hero-art { position: absolute; right: 0; top: 0; width: 58%; height: 100%; z-index: 0; pointer-events: none; opacity: .85; }
+.hero-art .exon { fill: rgba(20,92,84,.10); stroke: var(--accent); stroke-width: 1.3; }
+.hero-art .exon.alt { fill: rgba(51,86,110,.08); stroke: var(--sky); stroke-dasharray: 4 4; }
+.hero-art .intron { stroke: rgba(85,101,108,.32); stroke-width: 1.3; fill: none; }
+.hero-art .arc { fill: none; stroke: rgba(51,86,110,.30); stroke-width: 1.3; }
+.hero-art .arc.skip { stroke: var(--accent); stroke-width: 1.6; }
+.hero-art .signal { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-dasharray: 22 520; stroke-dashoffset: -120; }
+.hero-art .bead { fill: #ffffff; stroke: var(--sky); stroke-width: 1.4; }
+.hero-art .bead.hot { fill: var(--danger); stroke: #f8edec; }
 .hero-art .bond { stroke: rgba(125,211,252,.55); stroke-width: 1.4; fill: none; }
 .hero-art .groove { fill: none; stroke: rgba(165,180,252,.55); stroke-width: 1.6; stroke-dasharray: 3 5; }
 .hero-art text { font: 600 10px var(--font-mono); fill: rgba(203,213,225,.55); letter-spacing: .08em; }
@@ -522,17 +484,6 @@ td.mono { font-family: var(--font-mono); font-size: 12px; color: var(--text-mute
 .kbd-list { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 12.5px; color: var(--text-secondary); }
 .kbd-list kbd { justify-self: start; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--border-strong); border-bottom-width: 2px; background: var(--surface-2); font: 600 11px var(--font-mono); color: var(--text); white-space: nowrap; }
 
-/* ---------- MCP console (kept for compatibility) ---------- */
-.mcp-panel { display: flex; flex-direction: column; gap: 12px; }
-.mcp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.mcp-title { font-size: 16px; font-weight: 650; color: var(--text); }
-.mcp-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
-.mcp-badge { padding: 4px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); color: var(--text-secondary); background: var(--surface-2); white-space: nowrap; }
-.mcp-badge.ok { color: var(--secondary); background: var(--success-soft); border-color: transparent; }
-.mcp-badge.err { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
-.mcp-result { margin: 0; padding: 12px; max-height: 300px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-secondary); font: 12px/1.55 var(--font-mono); white-space: pre-wrap; word-break: break-word; }
-.mcp-result.err { color: var(--danger); }
-
 /* ---------- Neoantigen & peptide workbench ---------- */
 .pep-workspace { max-width: 1320px; margin: 0 auto; }
 .pep-layout { display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 24px; align-items: start; }
@@ -566,7 +517,19 @@ td.mono { font-family: var(--font-mono); font-size: 12px; color: var(--text-mute
 .neo-badge-ok { color: var(--secondary); background: var(--success-soft); }
 .neo-badge-warn { color: var(--warning); background: var(--warning-soft); }
 .neo-badge-danger { color: var(--danger); background: var(--danger-soft); }
+.neo-badge-info { color: var(--ai); background: var(--ai-soft); }
 .neo-badge-muted { color: var(--text-muted); border-color: var(--border); }
+.neo-meta-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); white-space: normal; line-height: 1.4; }
+.neo-dim-sub { display: block; margin-top: 2px; font-size: 11px; color: var(--text-muted); }
+.filter-cond-banner { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+.mhc-split-banner { margin: 0 0 10px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--warning-soft); border: 1px solid rgba(140,98,32,.25); font-size: 12px; color: var(--warning); line-height: 1.55; }
+.egress-confirm-box { margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--warning-soft); border: 1px solid rgba(140,98,32,.30); font-size: 12px; color: var(--text); line-height: 1.55; }
+.egress-confirm-box .egress-title { font-weight: 650; color: var(--warning); margin-bottom: 4px; }
+.egress-confirm-box label { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; cursor: pointer; font-weight: 500; color: var(--text); }
+.egress-confirm-box input[type=checkbox] { margin-top: 3px; flex: none; }
+.table-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--text-secondary); }
+.table-pager-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.table-pager select { min-height: 28px !important; padding: 2px 8px; font-size: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); }
 .neo-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 12px; }
 .neo-result-body { max-height: 60vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .neo-result-body table { font-size: 12px; }
@@ -588,7 +551,7 @@ td.mono { font-family: var(--font-mono); font-size: 12px; color: var(--text-mute
 .trace-llm { color: var(--ai); background: var(--ai-soft); }
 .trace-rule { color: var(--text-secondary); background: var(--surface-3); }
 .trace-reflection { color: var(--warning); background: var(--warning-soft); }
-.trace-episodic { color: #a855f7; background: rgba(168,85,247,.12); }
+.trace-episodic { color: var(--ai); background: var(--ai-soft); }
 .trace-replay { color: var(--accent); background: var(--accent-soft); }
 .trace-step { position: relative; margin-left: 6px; padding: 6px 0 14px 16px; border-left: 2px solid var(--border); }
 .trace-step::before { content: ""; position: absolute; left: -6px; top: 12px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); }
@@ -616,7 +579,7 @@ td.mono { font-family: var(--font-mono); font-size: 12px; color: var(--text-mute
 #drop-zone:hover { border-color: var(--accent) !important; background: var(--accent-soft) !important; }
 #event-detail-modal { background: var(--overlay) !important; }
 #event-detail-modal > div { background: var(--surface) !important; border: 1px solid var(--border) !important; border-radius: var(--radius-lg) !important; box-shadow: var(--shadow-lg); color: var(--text); overflow-x: hidden; animation: modalIn .3s var(--ease); }
-#event-detail-modal > div > div:first-child { background: var(--hero-bg) !important; color: #fff !important; }
+#event-detail-modal > div > div:first-child { background: var(--hero-bg) !important; color: var(--text) !important; }
 #ingest-modal { display: none; position: fixed; inset: 0; z-index: 1200; padding: 24px; align-items: center; justify-content: center; background: var(--overlay); }
 #ingest-modal.open { display: flex; }
 .ingest-panel { width: min(980px, 96vw); max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); animation: modalIn .3s var(--ease); }
@@ -830,10 +793,6 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
       </div>
       <div class="topbar-actions">
         <button type="button" class="btn btn-secondary btn-sm quick-switch" onclick="openQuickSwitch()">快捷跳转 <kbd>Ctrl K</kbd></button>
-        <button type="button" class="icon-btn theme-toggle" id="theme-toggle-btn" onclick="cycleTheme()" title="切换浅色/深色主题" aria-label="切换浅色或深色主题">
-          <svg class="ico-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-          <svg class="ico-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
         <div class="lang-toggle" role="group" aria-label="Language" data-no-i18n>
           <button type="button" data-lang="zh" class="active" aria-pressed="true">简体</button>
           <button type="button" data-lang="zh-Hant" aria-pressed="false">繁體</button>
@@ -1306,13 +1265,11 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
             <div class="pref-list">
               <div class="pref-row">
                 <div>
-                  <div class="pref-name">界面主题</div>
-                  <div class="pref-desc">在明亮的实验室浅色模式与低眩光深色模式之间切换</div>
+                  <div class="pref-name">界面配色</div>
+                  <div class="pref-desc">统一使用克制的单色系（深青），适合向投资人演示，也适合临床长时间阅读</div>
                 </div>
-                <div class="seg" role="group" aria-label="界面主题" id="theme-seg">
-                  <button type="button" data-theme-pref="light" onclick="setTheme('light')">浅色</button>
-                  <button type="button" data-theme-pref="dark" onclick="setTheme('dark')">深色</button>
-                  <button type="button" data-theme-pref="system" onclick="setTheme('system')">跟随系统</button>
+                <div class="seg" role="group" aria-label="界面配色">
+                  <button type="button" class="active" aria-pressed="true" disabled>明亮淡色系</button>
                 </div>
               </div>
               <div class="pref-row">
@@ -1368,7 +1325,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
             </div>
           </div>
 
-          <div id="neo-mapping-panel" style="display:none;border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin:0 0 18px;background:rgba(255,255,255,.02);">
+          <div id="neo-mapping-panel" style="display:none;border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin:0 0 18px;background:var(--surface-2);">
             <div style="font-weight:600;margin-bottom:4px;">确认 CDS 表的列含义</div>
             <p id="neo-mapping-note" style="margin:0 0 10px;font-size:13px;color:var(--text-muted);">这张表的列名不是标准写法，系统已按内容猜测。核对四项后点击确认即可。</p>
             <div id="neo-mapping-fields" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;"></div>
@@ -1422,6 +1379,15 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
                     </div>
                     <div id="neo-fasta-hint" style="font-size:12px;color:var(--text-muted);margin-top:4px;">上传正常参考蛋白组后，自动标记是否命中自身蛋白。</div>
                   </div>
+                  <div>
+                    <label for="neo-ligandome-select" style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:6px;">正常 HLA 配体组（可选，与 GTEx 双重过滤）</label>
+                    <div style="display:flex;gap:6px;align-items:center;">
+                      <select id="neo-ligandome-select" style="flex:1;padding:8px;font-size:13px;"><option value="">不进行配体组过滤</option></select>
+                      <button class="btn btn-secondary btn-sm" type="button" onclick="document.getElementById('neo-ligandome-file').click()" style="white-space:nowrap;">上传…</button>
+                      <input id="neo-ligandome-file" type="file" accept=".tsv,.csv,.txt" style="display:none;" onchange="uploadLigandome(this)">
+                    </div>
+                    <div id="neo-ligandome-hint" style="font-size:12px;color:var(--text-muted);margin-top:4px;">呈递层证据：质谱实测的正常组织 HLA 配体，与 GTEx 表达层互补。</div>
+                  </div>
                 </div>
 
                 <details style="margin-top:16px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;">
@@ -1437,21 +1403,22 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
                     </div>
                     <div>
                       <label for="neo-predictor" style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px;">预测器</label>
-                      <select id="neo-predictor" style="width:100%;padding:8px;font-size:13px;">
-                        <option value="iedb">IEDB（在线，默认）</option>
-                        <option value="local" id="neo-predictor-local">MHCflurry（本地，需安装）</option>
+                      <select id="neo-predictor" onchange="updateNeoEgressBox()" style="width:100%;padding:8px;font-size:13px;">
+                        <option value="iedb">IEDB（公网在线，默认）</option>
+                        <option value="local" id="neo-predictor-local">MHCflurry（本地离线，需安装）</option>
                         <option value="auto">auto（本地优先，失败转 IEDB）</option>
+                        <option value="none">none（仅本地特征，不外发）</option>
                       </select>
                     </div>
                     <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);">
                       <input type="checkbox" id="neo-processing" checked> 加工预测（proteasome / TAP）
                     </label>
                     <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);">
-                      <input type="checkbox" id="neo-lookup"> 查询 IEDB 已知表位
+                      <input type="checkbox" id="neo-lookup" onchange="updateNeoEgressBox()"> 查询 IEDB 已知表位
                     </label>
                     <div>
                       <label for="orf-source" style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:4px;">自动重建 ORF 参考源</label>
-                      <select id="orf-source" onchange="toggleOrfSource()" style="width:100%;padding:8px;font-size:13px;">
+                      <select id="orf-source" onchange="toggleOrfSource();updateNeoEgressBox()" style="width:100%;padding:8px;font-size:13px;">
                         <option value="ensembl">Ensembl REST（在线 GRCh38）</option>
                         <option value="local">本地 GTF + FASTA（离线）</option>
                       </select>
@@ -1486,6 +1453,14 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
               <section class="pep-section">
                 <h3>一键筛选</h3>
                 <p class="pep-help">缺少 CDS 表时自动从 rMATS 坐标重建 ORF，再完成候选肽生成、去重过滤与综合排序。</p>
+                <div id="neo-egress-box" class="egress-confirm-box" style="display:none;">
+                  <div class="egress-title">外部预测数据外发合规提示</div>
+                  <div id="neo-egress-desc">当前配置会将候选新肽序列及患者 HLA 型别发送至外部服务（IEDB 公网 / 远程预测器）。如需纯本地离线运行，请将预测器切换为 <code>local</code>（MHCflurry）或 <code>none</code>。</div>
+                  <label>
+                    <input type="checkbox" id="neo-egress-confirm">
+                    <span>我已知悉上述外发风险，并确认已完成科研脱敏与人类遗传资源（人遗）合规自查</span>
+                  </label>
+                </div>
                 <div style="margin-top:14px;">
                   <button class="btn btn-primary" type="button" id="neo-guided-run" onclick="runUnifiedNeoantigen()">一键筛选新抗原</button>
                 </div>
@@ -1525,23 +1500,30 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
             </div>
 
             <div class="neo-filter-bar" id="neo-filter-bar">
-              <select id="neo-filter-tier" onchange="renderNeoRankedTable()" aria-label="按结合分级筛选">
+              <select id="neo-filter-mhc" onchange="neoResetPageAndRender()" aria-label="按 MHC 类别分轨筛选">
+                <option value="all">全部 MHC 类别（分轨提示）</option>
+                <option value="class1">仅 MHC-I（8–11 aa）</option>
+                <option value="class2">仅 MHC-II（11–30 aa）</option>
+              </select>
+              <select id="neo-filter-tier" onchange="neoResetPageAndRender()" aria-label="按结合分级筛选">
                 <option value="all">全部结合分级</option>
                 <option value="strong">仅强结合 (&lt;0.5%)</option>
                 <option value="usable">强 + 弱结合 (&lt;2%)</option>
               </select>
-              <input id="neo-filter-search" type="text" placeholder="搜索基因 / 肽段 / 事件ID…" oninput="renderNeoRankedTable()" style="width:200px;">
+              <input id="neo-filter-search" type="text" placeholder="搜索基因 / 肽段 / 事件ID / 转录本…" oninput="neoResetPageAndRender()" style="width:220px;">
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
-                <input type="checkbox" id="neo-filter-novel" onchange="renderNeoRankedTable()"> 排除正常蛋白命中
+                <input type="checkbox" id="neo-filter-novel" onchange="neoResetPageAndRender()"> 排除正常蛋白命中
               </label>
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
-                <input type="checkbox" id="neo-filter-lc" onchange="renderNeoRankedTable()"> 排除低复杂度
+                <input type="checkbox" id="neo-filter-lc" onchange="neoResetPageAndRender()"> 排除低复杂度
               </label>
               <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary);cursor:pointer;">
-                <input type="checkbox" id="neo-filter-nmd" onchange="renderNeoRankedTable()"> 排除 NMD 风险
+                <input type="checkbox" id="neo-filter-nmd" onchange="neoResetPageAndRender()"> 排除 NMD 风险
               </label>
               <span id="neo-filter-count" style="font-size:12px;color:var(--text-muted);margin-left:auto;"></span>
             </div>
+            <div id="neo-mhc-banner" class="mhc-split-banner" style="display:none;"></div>
+            <div id="neo-filter-banner" class="filter-cond-banner" style="display:none;"></div>
 
             <div id="neo-result-body"></div>
             <div id="neo-epitope-matches"></div>
@@ -1594,31 +1576,52 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
               </div>
               <div>
                 <label for="pep-predictor" style="display:block;font-size:12px;color:var(--text-secondary);margin-bottom:6px;">预测器</label>
-                <select id="pep-predictor" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:var(--text);font-family:inherit;font-size:13px;">
-                  <option value="iedb">IEDB（在线）</option>
-                  <option value="local" id="pep-predictor-local">MHCflurry（本地，需安装）</option>
+                <select id="pep-predictor" onchange="updatePepEgressBox()" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:var(--radius-sm);background:transparent;color:var(--text);font-family:inherit;font-size:13px;">
+                  <option value="iedb">IEDB（公网在线）</option>
+                  <option value="local" id="pep-predictor-local">MHCflurry（本地离线，需安装）</option>
                   <option value="auto">auto（本地优先，失败转 IEDB）</option>
+                  <option value="none">none（仅本地特征，不外发）</option>
                 </select>
               </div>
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);">
                 <input type="checkbox" id="pep-processing" checked> 加工预测（proteasome / TAP）
               </label>
               <label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-secondary);">
-                <input type="checkbox" id="pep-lookup"> 查询 IEDB 已知表位
+                <input type="checkbox" id="pep-lookup" onchange="updatePepEgressBox()"> 查询 IEDB 已知表位
+              </label>
+            </div>
+            <div id="pep-egress-box" class="egress-confirm-box" style="display:none;">
+              <div class="egress-title">外部预测数据外发合规提示</div>
+              <div id="pep-egress-desc">当前所选预测器会将候选肽序列及患者 HLA 型别发往外部服务（IEDB 公网 / 远程预测器）。如需离线运行，请切换为 <code>local</code>（MHCflurry）或 <code>none</code>。</div>
+              <label>
+                <input type="checkbox" id="pep-egress-confirm">
+                <span>我已知悉上述外发风险，并确认已完成科研脱敏与人遗合规自查</span>
               </label>
             </div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;">
               <button class="btn btn-primary" type="button" id="pep-predict-btn" onclick="pepPredict()">预测并排序</button>
               <span id="pep-capabilities" style="font-size:12px;color:var(--text-muted);"></span>
             </div>
-          </section><div class="pep-guide"><h3>如何看结果？</h3><p><b>Percentile rank 越低越好。</b>&lt;0.5% 为强结合，&lt;2% 为弱结合。</p><p>结合预测不等于抗原呈递或免疫原性。</p></div></aside></div>
+          </section><div class="pep-guide"><h3>如何看结果？</h3><p><b>Percentile rank 越低越好。</b>&lt;0.5% 为强结合，&lt;2% 为弱结合。</p><p>MHC-I 与 MHC-II 不可混算比较；结合预测不等于抗原呈递或免疫原性。</p></div></aside></div>
           <section class="pep-output">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
               <h3 style="margin:0;">预测结果</h3>
               <button type="button" class="btn btn-secondary btn-sm" id="pep-export-csv" onclick="pepExportCsv()" style="display:none;">导出 CSV</button>
             </div>
             <div id="pep-status" role="status" aria-live="polite" style="white-space:pre-wrap;margin-top:8px;"></div>
-            <div id="pep-errors"></div><div id="pep-results" style="margin-top:14px;"></div>
+            <div id="pep-errors"></div>
+            <div class="neo-filter-bar" id="pep-filter-bar" style="display:none;margin-top:10px;">
+              <select id="pep-filter-mhc" onchange="pepResetPageAndRender()" aria-label="按 MHC 类别分轨筛选">
+                <option value="all">全部 MHC 类别（分轨提示）</option>
+                <option value="class1">仅 MHC-I</option>
+                <option value="class2">仅 MHC-II</option>
+              </select>
+              <input id="pep-filter-search" type="text" placeholder="搜索肽段 / HLA / 方法…" oninput="pepResetPageAndRender()" style="width:210px;">
+              <span id="pep-filter-count" style="font-size:12px;color:var(--text-muted);margin-left:auto;"></span>
+            </div>
+            <div id="pep-mhc-banner" class="mhc-split-banner" style="display:none;"></div>
+            <div id="pep-filter-banner" class="filter-cond-banner" style="display:none;"></div>
+            <div id="pep-results" style="margin-top:14px;"></div>
           </section>
         </div>
       </div>
@@ -1724,8 +1727,162 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
 <script>
 const state = { currentProject: localStorage.getItem('epitoperank.currentProject'), projects: [], analysisStatus: null, detail: null, storage: null, events: [], eventPage: 1, eventPages: 1, eventTotal: 0, currentPage: 'dashboard' };
 let neoResultDir = '', neoRankedRows = [], neoSortKey = 'rank', neoSortDir = 1, neoMode = 'project';
+let neoPage = 1, neoPageSize = 50;
 const neoSelectedEvents = new Set();
 const NEO_CR = String.fromCharCode(13), NEO_LF = String.fromCharCode(10), NEO_TAB = String.fromCharCode(9);
+
+const BIO_ESM2_SUPPORTED_HLAS = new Set([
+  'HLA-A*01:01', 'HLA-A*02:01', 'HLA-A*03:01', 'HLA-A*11:01', 'HLA-A*23:01', 'HLA-A*24:02', 'HLA-A*68:01',
+  'HLA-B*07:02', 'HLA-B*08:01', 'HLA-B*15:01', 'HLA-B*27:05', 'HLA-B*35:01', 'HLA-B*40:01',
+  'HLA-B*44:02', 'HLA-B*44:03', 'HLA-B*51:01', 'HLA-B*57:01', 'HLA-B*58:01'
+]);
+// 中文维护说明：处理 bioIsNumeric；输入参数：v；交互行为见下方实现。
+function bioIsNumeric(v) {
+  return v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
+}
+// 中文维护说明：处理 bioInferMhcClass；输入参数：row；交互行为见下方实现。
+function bioInferMhcClass(row) {
+  if (!row) return 'unknown';
+  const raw = String(row.mhc_class || row.hla_class || '').trim().toLowerCase();
+  if (raw === 'class1' || raw === '1' || raw === 'mhc-i' || raw === 'mhci' || raw === 'i') return 'class1';
+  if (raw === 'class2' || raw === '2' || raw === 'mhc-ii' || raw === 'mhcii' || raw === 'ii') return 'class2';
+  const allele = String(row.best_allele || row.allele || '').toUpperCase();
+  if (/(DRB|DQA|DQB|DPA|DPB)/.test(allele)) return 'class2';
+  if (/HLA-[ABC]\\*/.test(allele)) return 'class1';
+  const len = Number(row.length || (row.peptide ? String(row.peptide).length : 0));
+  if (len >= 8 && len <= 11) return 'class1';
+  if (len >= 12) return 'class2';
+  return 'unknown';
+}
+// 中文维护说明：处理 bioFormatOriginRegion；输入参数：row；交互行为见下方实现。
+function bioFormatOriginRegion(row) {
+  const raw = String(
+    row.origin_region ||
+    (row.crosses_novel_junction === true ? 'junction_spanning' : '') ||
+    (row.junction_aa !== null && row.junction_aa !== undefined && row.junction_aa !== '' ? 'junction_spanning' : '')
+  ).trim().toLowerCase();
+  if (!raw) return '';
+  if (raw === 'junction_spanning' || raw === 'junction') return '跨新连接';
+  if (raw === 'frameshift_downstream' || raw === 'frameshift') return '移码下游';
+  if (raw === 'intron_retention' || raw === 'ri') return '内含子保留';
+  return raw;
+}
+function bioFormatFrameStatus(status) {
+  const raw = String(status || '').trim().toLowerCase();
+  if (!raw) return '';
+  if (raw === 'in_frame' || raw === 'in-frame' || raw === 'inframe') return '框内 (in-frame)';
+  if (raw === 'frameshift' || raw === 'out_of_frame' || raw === 'out-of-frame') return '移码 (frameshift)';
+  return String(status);
+}
+function bioFormatStatusCode(code) {
+  const raw = String(code || '').trim();
+  if (!raw) return '';
+  const up = raw.toUpperCase();
+  const map = {
+    'UNSUPPORTED_HLA': 'ESM-2 不支持该 HLA',
+    'UNSUPPORTED_ALLELE': '不支持该 HLA',
+    'UNSUPPORTED_LENGTH': '长度不支持',
+    'NOT_EVALUATED': '未评估',
+    'NOT_PREDICTED': '未预测',
+    'OFFLINE': '服务离线',
+    'SKIPPED': '已跳过',
+    'NO_REFERENCE': '未提供参考库',
+    'ERROR': '预测失败'
+  };
+  return map[up] || raw;
+}
+// 中文维护说明：处理 bioDetectOverlapGroup；输入参数：row；交互行为见下方实现。
+function bioDetectOverlapGroup(row) {
+  if (!row) return '';
+  const direct = row.overlap_group || row.dedup_group || row.homologous_group || '';
+  if (direct) return String(direct);
+  if (Array.isArray(row.overlapping_methods) && row.overlapping_methods.length > 1) {
+    return row.overlapping_methods.join(' / ');
+  }
+  const methods = String(row.methods_used || row.tools || row.method_label || row.method || '').toLowerCase();
+  if (methods.indexOf('netmhcpan') >= 0 && (methods.indexOf('iedb') >= 0 || (methods.indexOf('_el') >= 0 && methods.indexOf('_ba') >= 0))) {
+    return 'NetMHCpan 同源族';
+  }
+  return '';
+}
+// 中文维护说明：处理 bioFormatNormalBackground；输入参数：row；交互行为见下方实现。
+function bioFormatNormalBackground(row) {
+  const parts = [];
+  const status = String(row.novelty_status || row.self_proteome_status || '').trim().toUpperCase();
+  if (status === 'NOT_DETECTED_IN_REF' || status === 'NOVEL' || (row.self_hit === false && status !== 'NOT_EVALUATED')) {
+    parts.push('<span class="neo-badge neo-badge-ok" title="仅表示在已提供的参考蛋白组中未检出精确匹配，不代表已确认人体所有组织/异构体中不存在">参考库未检出（≠确认人体不存在）</span>');
+  } else if (status === 'DETECTED_IN_REF' || status === 'SELF_HIT' || row.self_hit === true) {
+    parts.push('<span class="neo-badge neo-badge-danger">命中正常参考蛋白</span>');
+  } else if (status === 'NOT_EVALUATED' || row.self_hit === null || row.self_hit === undefined || row.self_hit === '') {
+    parts.push('<span class="neo-badge neo-badge-muted">蛋白组未评估</span>');
+  } else {
+    parts.push('<span class="neo-badge neo-badge-muted">' + neoEscape(status) + '</span>');
+  }
+  const ligStatus = String(row.ligandome_status || '').trim().toUpperCase();
+  if (ligStatus === 'DETECTED_IN_REF' || row.ligandome_hit === true) {
+    parts.push('<span class="neo-badge neo-badge-danger">命中正常配体组</span>');
+  } else if (ligStatus === 'NOT_DETECTED_IN_REF' || row.ligandome_hit === false) {
+    parts.push('<span class="neo-badge neo-badge-ok" title="在已上传正常配体库中未检出，≠确认人体不存在">配体库未检出（≠确认不存在）</span>');
+  }
+  return parts.join(' ');
+}
+// 中文维护说明：处理 bioRenderPagerHtml；输入参数：prefix, total, page, pageSize；交互行为见下方实现。
+function bioRenderPagerHtml(prefix, total, page, pageSize) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const startIdx = total ? ((safePage - 1) * pageSize + 1) : 0;
+  const endIdx = Math.min(total, safePage * pageSize);
+  const sizes = [50, 100, 200].map(sz => '<option value="' + sz + '"' + (sz === pageSize ? ' selected' : '') + '>' + sz + ' 行/页</option>').join('');
+  return '<div class="table-pager" data-pager="' + prefix + '">'
+    + '<div>第 <strong>' + startIdx + '–' + endIdx + '</strong> 条，共 <strong>' + total + '</strong> 条 · 第 <strong>' + safePage + ' / ' + totalPages + '</strong> 页</div>'
+    + '<div class="table-pager-controls">'
+    + '<label style="display:inline-flex;align-items:center;gap:6px;">每页 <select data-pager-size="' + prefix + '" aria-label="每页显示条数">' + sizes + '</select></label>'
+    + '<button type="button" class="btn btn-secondary btn-sm" data-pager-action="prev" data-pager-target="' + prefix + '"' + (safePage <= 1 ? ' disabled' : '') + '>上一页</button>'
+    + '<button type="button" class="btn btn-secondary btn-sm" data-pager-action="next" data-pager-target="' + prefix + '"' + (safePage >= totalPages ? ' disabled' : '') + '>下一页</button>'
+    + '</div></div>';
+}
+function bioIsExternalPredictor(val) {
+  const v = String(val || '').trim().toLowerCase();
+  return v !== '' && v !== 'local' && v !== 'mhcflurry' && v !== 'none';
+}
+// 中文维护说明：更新 updateNeoEgressBox；输入参数：无；交互行为见下方实现。
+function updateNeoEgressBox() {
+  const box = document.getElementById('neo-egress-box');
+  const desc = document.getElementById('neo-egress-desc');
+  if (!box) return;
+  const alleles = neoTokens();
+  const pred = (document.getElementById('neo-predictor') || {}).value || 'iedb';
+  const lookup = !!(document.getElementById('neo-lookup') || {}).checked;
+  const orfSrc = (document.getElementById('orf-source') || {}).value || 'ensembl';
+  const needsExternalPred = alleles.length > 0 && bioIsExternalPredictor(pred);
+  const needsExternalLookup = alleles.length > 0 && lookup;
+  const show = needsExternalPred || needsExternalLookup;
+  box.style.display = show ? 'block' : 'none';
+  if (desc && show) {
+    const reasons = [];
+    if (needsExternalPred) reasons.push('预测器 <code>' + neoEscape(pred) + '</code>（候选肽 + 患者 HLA 外发至公网/远程服务）');
+    if (needsExternalLookup) reasons.push('IEDB 已知表位检索（候选肽外发至公网）');
+    if (orfSrc === 'ensembl') reasons.push('ORF 在线重建将访问 Ensembl REST');
+    desc.innerHTML = '当前配置将触发外部网络传输：' + reasons.join('；')
+      + '。如需纯本地离线运行，请将预测器切换为 <code>local</code>（MHCflurry）或 <code>none</code>，并关闭 IEDB 已知表位查询。';
+  }
+}
+function updatePepEgressBox() {
+  const box = document.getElementById('pep-egress-box');
+  const desc = document.getElementById('pep-egress-desc');
+  if (!box) return;
+  const pred = (document.getElementById('pep-predictor') || {}).value || 'iedb';
+  const lookup = !!(document.getElementById('pep-lookup') || {}).checked;
+  const show = bioIsExternalPredictor(pred) || lookup;
+  box.style.display = show ? 'block' : 'none';
+  if (desc && show) {
+    const reasons = [];
+    if (bioIsExternalPredictor(pred)) reasons.push('预测器 <code>' + neoEscape(pred) + '</code>');
+    if (lookup) reasons.push('IEDB 已知表位检索');
+    desc.innerHTML = '当前选择了 ' + reasons.join(' + ')
+      + '，会将候选肽序列及患者 HLA 型别发往外部服务器。如需纯本地离线运行，请切换为 <code>local</code>（MHCflurry）或 <code>none</code>。';
+  }
+}
 // 中文备注：切换新抗原工作台的两个模式（项目一键筛选 / 直接输入肽段）。
 function neoSwitchMode(mode) {
   neoMode = mode === 'direct' ? 'direct' : 'project';
@@ -1741,31 +1898,36 @@ function neoSwitchMode(mode) {
     pepInitPage();
   }
 }
+// 中文维护说明：处理 neoInitPage；输入参数：无；交互行为见下方实现。
 function neoInitPage() {
   pepBindOnce();
   if (!pepState.loaded) { pepLoadMeta(); pepRefreshReference(); }
   neoBindOnce();
   neoRenderChips();
+  updateNeoEgressBox();
   renderSelectedEventsBox();
   checkNeoReadiness();
   restoreNeoStateForProject();
   loadEsm2Config(false);
 }
 let neoBound = false;
+// 中文维护说明：处理 neoBindOnce；输入参数：无；交互行为见下方实现。
 function neoBindOnce() {
   if (neoBound) return;
   neoBound = true;
   const hlaInput = document.getElementById('neo-hla');
   if (hlaInput) {
-    hlaInput.addEventListener('input', () => { neoRenderChips(); });
-    hlaInput.addEventListener('change', () => { neoRenderChips(); });
+    hlaInput.addEventListener('input', () => { neoRenderChips(); updateNeoEgressBox(); });
+    hlaInput.addEventListener('change', () => { neoRenderChips(); updateNeoEgressBox(); });
   }
 }
+// 中文维护说明：处理 neoTokens；输入参数：无；交互行为见下方实现。
 function neoTokens() {
   const input = document.getElementById('neo-hla');
   if (!input) return [];
   return Array.from(new Set(input.value.split(/[,;\\s]+/).map(v => v.trim()).filter(Boolean)));
 }
+// 中文维护说明：处理 neoRenderChips；输入参数：无；交互行为见下方实现。
 function neoRenderChips() {
   const wrap = document.getElementById('neo-allele-chips');
   if (!wrap) return;
@@ -1782,17 +1944,21 @@ function neoRenderChips() {
     wrap.appendChild(chip);
   });
 }
+// 中文维护说明：处理 neoUsePanel；输入参数：name；交互行为见下方实现。
 function neoUsePanel(name) {
   const panel = name === 'class2_common' ? PEP_CLASS2_PANEL : PEP_CLASS1_PANEL;
   document.getElementById('neo-hla').value = panel.slice(0, 6).join(', ');
   const mhcSelect = document.getElementById('neo-mhc-class');
   if (mhcSelect) mhcSelect.value = name === 'class2_common' ? 'class2' : 'class1';
   neoRenderChips();
+  updateNeoEgressBox();
 }
+// 中文维护说明：处理 neoClearAlleles；输入参数：无；交互行为见下方实现。
 function neoClearAlleles() {
   const input = document.getElementById('neo-hla');
   if (input) input.value = '';
   neoRenderChips();
+  updateNeoEgressBox();
 }
 // 中文备注：检查当前项目的新抗原分析就绪状态（数据目录、CDS 表与可选参考 FASTA）。
 async function checkNeoReadiness() {
@@ -1822,6 +1988,7 @@ async function checkNeoReadiness() {
       + Number(data.event_count || 0) + ' 个剪接事件 · ' + neoEscape(cdsNote);
     renderCdsChoices(data);
     renderFastaChoices(data.fasta_files || []);
+    renderLigandomeChoices(data.ligandome_files || []);
     neoReadiness = data;
     renderColumnMapping(data);
     const canRun = files.length > 0 || (data.rmats_files || []).length > 0;
@@ -1835,6 +2002,7 @@ async function checkNeoReadiness() {
     if (button) button.disabled = false;
   }
 }
+// 中文维护说明：渲染 renderCdsChoices；输入参数：data；交互行为见下方实现。
 function renderCdsChoices(data) {
   const select = document.getElementById('neo-cds-select');
   const hint = document.getElementById('neo-cds-hint');
@@ -1876,6 +2044,15 @@ function renderFastaChoices(files) {
     opt.value = name; opt.textContent = name;
     select.appendChild(opt);
   });
+  if (current && (files || []).indexOf(current) >= 0) select.value = current;
+}
+// 中文维护说明：渲染 renderLigandomeChoices；输入参数：files；交互行为见下方实现。
+function renderLigandomeChoices(files) {
+  const select = document.getElementById('neo-ligandome-select');
+  if (!select) return;
+  const current = select.value;
+  select.replaceChildren(new Option('不进行配体组过滤', ''));
+  (files || []).forEach(name => select.add(new Option(name, name)));
   if (current && (files || []).indexOf(current) >= 0) select.value = current;
 }
 const NEO_FIELD_ORDER = ['event_id', 'reference_cds', 'altered_cds', 'junction_nt'];
@@ -1973,6 +2150,7 @@ async function uploadCdsTable(input) {
   } catch (error) { status.textContent = String(error.message || error); }
   finally { input.value = ''; }
 }
+// 中文维护说明：上传 uploadSelfFasta；输入参数：input；交互行为见下方实现。
 async function uploadSelfFasta(input) {
   const hint = document.getElementById('neo-fasta-hint');
   const file = input.files && input.files[0];
@@ -1989,6 +2167,31 @@ async function uploadSelfFasta(input) {
     renderFastaChoices(data.fasta_files || [data.saved]);
     document.getElementById('neo-fasta-select').value = data.saved;
     if (hint) hint.textContent = '已启用正常蛋白组去重：' + data.saved;
+  } catch (error) {
+    if (hint) hint.textContent = '上传失败：' + String(error.message || error);
+  } finally { input.value = ''; }
+}
+// 中文备注：上传正常组织 HLA 配体组参考表（呈递层筛选），并回填下拉选项。
+async function uploadLigandome(input) {
+  const hint = document.getElementById('neo-ligandome-hint');
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (!state.currentProject) { if (hint) hint.textContent = '请先选择一个项目。'; input.value = ''; return; }
+  if (hint) hint.textContent = '正在上传 ' + file.name + '…';
+  try {
+    const form = new FormData();
+    form.append('project_id', state.currentProject);
+    form.append('file', file, file.name);
+    const response = await fetch('/api/peptide/ligandome-upload', { method: 'POST', body: form });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || '上传失败');
+    const select = document.getElementById('neo-ligandome-select');
+    if (select) {
+      select.replaceChildren(new Option('不进行配体组过滤', ''));
+      (data.ligandome_files || [data.saved]).forEach((name) => select.add(new Option(name, name)));
+      select.value = data.saved;
+    }
+    if (hint) hint.textContent = '已启用正常配体组过滤：' + data.saved;
   } catch (error) {
     if (hint) hint.textContent = '上传失败：' + String(error.message || error);
   } finally { input.value = ''; }
@@ -2014,12 +2217,14 @@ function updateExplorerSelectBar() {
   if (clearBtn) clearBtn.disabled = count === 0;
   renderSelectedEventsBox();
 }
+// 中文维护说明：切换 toggleEventSelection；输入参数：eventId, checked；交互行为见下方实现。
 function toggleEventSelection(eventId, checked) {
   if (!eventId) return;
   if (checked) neoSelectedEvents.add(eventId);
   else neoSelectedEvents.delete(eventId);
   updateExplorerSelectBar();
 }
+// 中文维护说明：切换 toggleSelectAllEvents；输入参数：checked；交互行为见下方实现。
 function toggleSelectAllEvents(checked) {
   document.querySelectorAll('#events-table input.event-select-cb').forEach(cb => {
     cb.checked = checked;
@@ -2028,6 +2233,7 @@ function toggleSelectAllEvents(checked) {
   });
   updateExplorerSelectBar();
 }
+// 中文维护说明：处理 clearSelectedEvents；输入参数：无；交互行为见下方实现。
 function clearSelectedEvents() {
   neoSelectedEvents.clear();
   const allCb = document.getElementById('events-select-all');
@@ -2035,6 +2241,7 @@ function clearSelectedEvents() {
   document.querySelectorAll('#events-table input.event-select-cb').forEach(cb => { cb.checked = false; });
   updateExplorerSelectBar();
 }
+// 中文维护说明：渲染 renderSelectedEventsBox；输入参数：无；交互行为见下方实现。
 function renderSelectedEventsBox() {
   const box = document.getElementById('neo-selected-events-box');
   const chips = document.getElementById('neo-selected-events-chips');
@@ -2059,6 +2266,7 @@ function renderSelectedEventsBox() {
     chips.appendChild(more);
   }
 }
+// 中文维护说明：处理 sendSelectedEventsToNeo；输入参数：无；交互行为见下方实现。
 function sendSelectedEventsToNeo() {
   if (!neoSelectedEvents.size) return;
   neoSwitchMode('project');
@@ -2071,7 +2279,7 @@ function neoEscape(value) { return String(value == null ? '' : value).replace(/[
 
 let neoPollTimer = 0;
 let neoLoadedProject = null;
-
+// 中文维护说明：设置 setNeoProgressUI；输入参数：visible, pct, stage, elapsedSec；交互行为见下方实现。
 function setNeoProgressUI(visible, pct, stage, elapsedSec) {
   const box = document.getElementById('neo-progress-box');
   if (!box) return;
@@ -2087,13 +2295,14 @@ function setNeoProgressUI(visible, pct, stage, elapsedSec) {
   if (stageEl && stage) stageEl.textContent = stage;
   if (elEl && elapsedSec !== undefined) elEl.textContent = Number(elapsedSec).toFixed(1) + 's';
 }
-
+// 中文维护说明：应用 applyNeoResultData；输入参数：data, opts；交互行为见下方实现。
 function applyNeoResultData(data, opts) {
   const options = opts || {};
   const status = document.getElementById('neo-status');
   const errBox = document.getElementById('neo-errors');
   if (errBox) errBox.replaceChildren();
   neoRankedRows = data.ranked_rows || [];
+  neoPage = 1;
   neoResultDir = data.results_input_dir || '';
   neoLoadedProject = state.currentProject;
   const tiers = data.binding_tiers || {};
@@ -2132,7 +2341,7 @@ function applyNeoResultData(data, opts) {
   renderNeoResultFiles(data);
   if (data.orf_summary) checkNeoReadiness();
 }
-
+// 中文维护说明：处理 attachNeoJobPolling；输入参数：jobId, projectId；交互行为见下方实现。
 function attachNeoJobPolling(jobId, projectId) {
   if (neoPollTimer) { clearInterval(neoPollTimer); neoPollTimer = 0; }
   const button = document.getElementById('neo-guided-run');
@@ -2182,7 +2391,7 @@ function attachNeoJobPolling(jobId, projectId) {
   tick();
   neoPollTimer = setInterval(tick, 500);
 }
-
+// 中文维护说明：处理 restoreNeoStateForProject；输入参数：无；交互行为见下方实现。
 async function restoreNeoStateForProject() {
   const pid = state.currentProject;
   const panel = document.getElementById('neo-result-panel');
@@ -2226,9 +2435,22 @@ async function runUnifiedNeoantigen() {
   const alleles = neoTokens();
   const cdsChoice = document.getElementById('neo-cds-select').value || '';
   const fastaChoice = document.getElementById('neo-fasta-select').value || '';
+  const ligandomeChoice = document.getElementById('neo-ligandome-select').value || '';
   const selectedIds = Array.from(neoSelectedEvents);
   const forceRebuild = document.getElementById('neo-force-rebuild').checked;
   const predictor = alleles.length ? document.getElementById('neo-predictor').value : 'none';
+  const lookupEpitopes = document.getElementById('neo-lookup').checked;
+  const needsExternalEgress = alleles.length > 0 && (bioIsExternalPredictor(predictor) || lookupEpitopes);
+  if (needsExternalEgress) {
+    updateNeoEgressBox();
+    const egressCb = document.getElementById('neo-egress-confirm');
+    if (egressCb && !egressCb.checked) {
+      status.style.color = 'var(--danger)';
+      status.textContent = '当前预测配置会将候选肽与患者 HLA 发往外部服务，请先勾选上方「外部预测数据外发合规提示」确认框，或将预测器切换为 local / none。';
+      egressCb.focus();
+      return;
+    }
+  }
   const payload = {
     project_id: projectId,
     cds_table: (selectedIds.length || forceRebuild) ? '' : cdsChoice,
@@ -2236,8 +2458,9 @@ async function runUnifiedNeoantigen() {
     mhc_class: document.getElementById('neo-mhc-class').value,
     predictor: predictor,
     processing: document.getElementById('neo-processing').checked,
-    lookup_epitopes: document.getElementById('neo-lookup').checked,
+    lookup_epitopes: lookupEpitopes,
     self_fastas: fastaChoice ? [fastaChoice] : [],
+    ligandome_tables: ligandomeChoice ? [ligandomeChoice] : [],
     auto_build_orf: true,
     force_rebuild_orf: forceRebuild,
     orf_source: document.getElementById('orf-source').value,
@@ -2270,48 +2493,110 @@ async function runUnifiedNeoantigen() {
     status.textContent = String(error.message || error);
   }
 }
-
+// 中文维护说明：处理 neoFilteredRows；输入参数：无；交互行为见下方实现。
 function neoFilteredRows() {
+  const mhcFilter = (document.getElementById('neo-filter-mhc') || {}).value || 'all';
   const tier = (document.getElementById('neo-filter-tier') || {}).value || 'all';
   const query = ((document.getElementById('neo-filter-search') || {}).value || '').trim().toLowerCase();
   const onlyNovel = !!(document.getElementById('neo-filter-novel') || {}).checked;
   const noLc = !!(document.getElementById('neo-filter-lc') || {}).checked;
   const noNmd = !!(document.getElementById('neo-filter-nmd') || {}).checked;
   return neoRankedRows.filter(row => {
+    if (mhcFilter !== 'all' && bioInferMhcClass(row) !== mhcFilter) return false;
     if (tier === 'strong' && row.binding_tier !== 'strong') return false;
     if (tier === 'usable' && row.binding_tier !== 'strong' && row.binding_tier !== 'weak') return false;
-    if (onlyNovel && row.self_hit === true) return false;
+    if (onlyNovel && (row.self_hit === true || String(row.novelty_status || '').toUpperCase() === 'DETECTED_IN_REF')) return false;
     if (noLc && row.low_complexity === true) return false;
     if (noNmd && (row.nmd_risk === 'candidate' || row.nmd_risk === 'possible')) return false;
     if (query) {
-      const blob = [row.peptide, row.gene_symbol, row.event_id, row.best_allele, row.event_type].join(' ').toLowerCase();
+      const blob = [
+        row.peptide, row.gene_symbol, row.event_id, row.best_allele, row.event_type,
+        row.transcript_id, row.origin_region, row.frame_status, row.overlap_group
+      ].join(' ').toLowerCase();
       if (!blob.includes(query)) return false;
     }
     return true;
   });
 }
-
-function neoSortRanked(key) {
-  if (neoSortKey === key) neoSortDir = -neoSortDir;
-  else { neoSortKey = key; neoSortDir = (key === 'rank' || key === 'percentile_rank') ? 1 : -1; }
+// 中文维护说明：处理 neoResetPageAndRender；输入参数：无；交互行为见下方实现。
+function neoResetPageAndRender() {
+  neoPage = 1;
   renderNeoRankedTable();
 }
-
+// 中文维护说明：处理 neoSortRanked；输入参数：key；交互行为见下方实现。
+function neoSortRanked(key) {
+  if (neoSortKey === key) neoSortDir = -neoSortDir;
+  else { neoSortKey = key; neoSortDir = (key === 'rank' || key === 'percentile_rank' || key === 'ba_affinity_nm') ? 1 : -1; }
+  neoPage = 1;
+  renderNeoRankedTable();
+}
+// 中文维护说明：渲染 renderNeoRankedTable；输入参数：无；交互行为见下方实现。
 function renderNeoRankedTable() {
   const body = document.getElementById('neo-result-body');
   const countEl = document.getElementById('neo-filter-count');
+  const mhcBanner = document.getElementById('neo-mhc-banner');
+  const condBanner = document.getElementById('neo-filter-banner');
   if (!body) return;
+
+  const mhcFilter = (document.getElementById('neo-filter-mhc') || {}).value || 'all';
+  const tier = (document.getElementById('neo-filter-tier') || {}).value || 'all';
+  const query = ((document.getElementById('neo-filter-search') || {}).value || '').trim();
+  const onlyNovel = !!(document.getElementById('neo-filter-novel') || {}).checked;
+  const noLc = !!(document.getElementById('neo-filter-lc') || {}).checked;
+  const noNmd = !!(document.getElementById('neo-filter-nmd') || {}).checked;
+
+  const allC1 = neoRankedRows.filter(r => bioInferMhcClass(r) === 'class1').length;
+  const allC2 = neoRankedRows.filter(r => bioInferMhcClass(r) === 'class2').length;
+  if (mhcBanner) {
+    if (allC1 > 0 && allC2 > 0 && mhcFilter === 'all') {
+      mhcBanner.style.display = 'block';
+      mhcBanner.textContent = 'MHC-I / MHC-II 分轨提示：当前结果同时包含 MHC-I（' + allC1 + ' 条）与 MHC-II（' + allC2
+        + ' 条）。两类分子的结合槽长度与 %Rank / 打分体系不同，不可混算或直接横向比较；建议使用上方 MHC 筛选切换至单一分轨视图判读。';
+    } else if (mhcFilter === 'class1' || mhcFilter === 'class2') {
+      mhcBanner.style.display = 'block';
+      mhcBanner.textContent = '当前为 ' + (mhcFilter === 'class1' ? 'MHC-I（8–11 aa）' : 'MHC-II（11–30 aa）')
+        + ' 独立分轨视图（与另一类 MHC 分值严格隔离，不可混算）。';
+    } else {
+      mhcBanner.style.display = 'none';
+    }
+  }
+
   const rows = neoFilteredRows().slice();
-  if (countEl) countEl.textContent = '显示 ' + rows.length + ' / ' + neoRankedRows.length + ' 条';
+  if (countEl) countEl.textContent = '匹配 ' + rows.length + ' / ' + neoRankedRows.length + ' 条';
+  if (condBanner) {
+    const conds = [
+      'MHC 视图：' + (mhcFilter === 'class1' ? '仅 MHC-I' : (mhcFilter === 'class2' ? '仅 MHC-II' : '全部（I=' + allC1 + ', II=' + allC2 + '）')),
+      '结合分级：' + (tier === 'strong' ? '仅强结合 (<0.5%)' : (tier === 'usable' ? '强+弱结合 (<2%)' : '全部')),
+      '排序：' + neoSortKey + (neoSortDir === 1 ? ' 升序' : ' 降序'),
+      '分页：' + neoPageSize + ' 行/页'
+    ];
+    if (query) conds.push('关键词："' + query + '"');
+    if (onlyNovel) conds.push('已排除正常蛋白命中');
+    if (noLc) conds.push('已排除低复杂度');
+    if (noNmd) conds.push('已排除 NMD 风险');
+    condBanner.style.display = 'block';
+    condBanner.textContent = '当前筛选条件：' + conds.join(' ｜ ');
+  }
+
   if (!rows.length) {
     body.innerHTML = '<div style="padding:20px 0;color:var(--text-muted);font-size:13px;">当前筛选条件下无匹配候选肽，可放宽上方过滤条件。</div>';
     return;
   }
-  const numCols = { rank: 1, percentile_rank: 1, processing_total_score: 1, immunogenicity_score: 1, esm2_immunogenicity: 1, composite_score: 1 };
+  const numCols = {
+    rank: 1, percentile_rank: 1, ba_affinity_nm: 1, processing_total_score: 1,
+    stability_hours: 1, immunogenicity_score: 1, esm2_immunogenicity: 1, composite_score: 1
+  };
+  const readNum = (row, k) => {
+    let raw = row[k];
+    if (k === 'percentile_rank' && !bioIsNumeric(raw)) raw = row.el_percentile_rank != null ? row.el_percentile_rank : row.iedb_el_rank;
+    if (k === 'ba_affinity_nm' && !bioIsNumeric(raw)) raw = row.affinity_nm != null ? row.affinity_nm : row.ic50_nm;
+    if (k === 'stability_hours' && !bioIsNumeric(raw)) raw = row.stability_half_life != null ? row.stability_half_life : row.stability_rank;
+    return bioIsNumeric(raw) ? Number(raw) : Number.POSITIVE_INFINITY;
+  };
   rows.sort((a, b) => {
     if (numCols[neoSortKey]) {
-      const av = (a[neoSortKey] === null || a[neoSortKey] === undefined || a[neoSortKey] === '') ? Number.POSITIVE_INFINITY : Number(a[neoSortKey]);
-      const bv = (b[neoSortKey] === null || b[neoSortKey] === undefined || b[neoSortKey] === '') ? Number.POSITIVE_INFINITY : Number(b[neoSortKey]);
+      const av = readNum(a, neoSortKey);
+      const bv = readNum(b, neoSortKey);
       if (av !== bv) return (av < bv ? -1 : 1) * neoSortDir;
     } else {
       const as = String(a[neoSortKey] || '').toLowerCase();
@@ -2320,13 +2605,26 @@ function renderNeoRankedTable() {
     }
     return Number(a.rank || 0) - Number(b.rank || 0);
   });
-  const hasEsm2 = rows.some(r => r.esm2_immunogenicity !== null && r.esm2_immunogenicity !== undefined && r.esm2_immunogenicity !== '');
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / neoPageSize));
+  if (neoPage > totalPages) neoPage = totalPages;
+  if (neoPage < 1) neoPage = 1;
+  const pageStart = (neoPage - 1) * neoPageSize;
+  const pageRows = rows.slice(pageStart, pageStart + neoPageSize);
+
+  const hasEsm2 = rows.some(r => bioIsNumeric(r.esm2_immunogenicity));
   const cols = [
-    ['rank', '#'], ['peptide', '候选肽'], ['gene_symbol', '基因 / 事件'],
-    ['best_allele', '最优 HLA'], ['percentile_rank', '% Rank'],
-    ['processing_total_score', '加工分'],
-    [hasEsm2 ? 'esm2_immunogenicity' : 'immunogenicity_score', hasEsm2 ? 'ESM-2 免疫原性' : '免疫原性'],
-    ['composite_score', '综合分 / 分层'], ['nmd_risk', '风险与来源标记']
+    ['rank', '#'],
+    ['peptide', '候选肽 (MHC)'],
+    ['gene_symbol', '基因 / 溯源（转录本·阅读框·来源区）'],
+    ['best_allele', '最优 HLA'],
+    ['percentile_rank', '呈递 EL (%Rank)'],
+    ['ba_affinity_nm', '结合 BA (nM / %Rank)'],
+    ['processing_total_score', '加工 Processing'],
+    ['stability_hours', '稳定性 Stability'],
+    [hasEsm2 ? 'esm2_immunogenicity' : 'immunogenicity_score', hasEsm2 ? '免疫原性 IM (ESM-2 / Calis)' : '免疫原性 IM (Calis)'],
+    ['composite_score', '综合分 / 分层'],
+    ['self_hit', '正常背景与风险标记']
   ];
   const head = cols.map(([k, label]) => {
     const arrow = neoSortKey === k ? (neoSortDir === 1 ? ' ▲' : ' ▼') : '';
@@ -2339,59 +2637,156 @@ function renderNeoRankedTable() {
       const w = Number(weights[i] || 0);
       const alpha = Math.min(0.85, Math.max(0.06, (w / maxW) * 0.78));
       return '<span title="P' + (i + 1) + ' ' + neoEscape(aa) + ': ' + w.toFixed(3)
-        + '" style="display:inline-block;padding:0 2px;margin-right:1px;border-radius:3px;background:rgba(13,148,136,'
+        + '" style="display:inline-block;padding:0 2px;margin-right:1px;border-radius:3px;background:rgba(20,92,84,'
         + alpha.toFixed(2) + ');">' + neoEscape(aa) + '</span>';
     }).join('');
   };
-  const htmlRows = rows.slice(0, 300).map(row => {
+  const htmlRows = pageRows.map(row => {
+    const mhcCls = bioInferMhcClass(row);
+    const mhcTag = mhcCls === 'class1'
+      ? '<span class="neo-badge neo-badge-info">MHC-I</span>'
+      : (mhcCls === 'class2' ? '<span class="neo-badge neo-badge-warn">MHC-II</span>' : '');
+
+    // 1. 呈递 (EL)
+    const elRaw = bioIsNumeric(row.el_percentile_rank) ? row.el_percentile_rank
+      : (bioIsNumeric(row.iedb_el_rank) ? row.iedb_el_rank : row.percentile_rank);
     const tier = row.binding_tier || 'unknown';
     const tierLabel = tier === 'strong' ? '强结合' : (tier === 'weak' ? '弱结合' : (tier === 'none' ? '非结合' : '未预测'));
     const tierCls = 'pep-tier-' + (tier === 'strong' || tier === 'weak' || tier === 'none' ? tier : 'unknown');
-    const pct = (row.percentile_rank !== null && row.percentile_rank !== undefined && row.percentile_rank !== '')
-      ? neoEscape(row.percentile_rank) : '—';
-    const proc = (row.processing_total_score !== null && row.processing_total_score !== undefined && row.processing_total_score !== '')
-      ? Number(row.processing_total_score).toFixed(2) : '—';
-    const hasRowEsm2 = (row.esm2_immunogenicity !== null && row.esm2_immunogenicity !== undefined && row.esm2_immunogenicity !== '');
-    const immVal = hasRowEsm2
-      ? Number(row.esm2_immunogenicity).toFixed(4)
-      : ((row.immunogenicity_score !== null && row.immunogenicity_score !== undefined && row.immunogenicity_score !== '')
-        ? Number(row.immunogenicity_score).toFixed(3) : '—');
-    let immCell = immVal;
-    if (row.esm2_fusion_tier) {
-      const ft = String(row.esm2_fusion_tier);
-      const ftCls = ft.indexOf('1') >= 0 ? 'neo-badge-ok' : (ft.indexOf('2') >= 0 ? 'neo-badge-warn' : 'neo-badge-muted');
-      immCell += ' <span class="neo-badge ' + ftCls + '">' + neoEscape(ft) + '</span>';
+    const elRankText = bioIsNumeric(elRaw) ? (Number(elRaw).toFixed(2) + '%') : (row.el_status ? bioFormatStatusCode(row.el_status) : '—');
+    const elScoreRaw = bioIsNumeric(row.el_score) ? row.el_score : row.iedb_el_score;
+    const elCell = elRankText + '<span class="pep-tier ' + tierCls + '">' + tierLabel + '</span>'
+      + (bioIsNumeric(elScoreRaw) ? '<span class="neo-dim-sub">EL分 ' + Number(elScoreRaw).toFixed(3) + '</span>' : '');
+
+    // 2. 结合 (BA)
+    const baNm = bioIsNumeric(row.ba_affinity_nm) ? row.ba_affinity_nm
+      : (bioIsNumeric(row.affinity_nm) ? row.affinity_nm : row.ic50_nm);
+    const baRank = row.ba_percentile_rank;
+    let baCell = '—';
+    if (bioIsNumeric(baNm)) {
+      baCell = Number(baNm).toFixed(1) + ' nM' + (bioIsNumeric(baRank) ? '<span class="neo-dim-sub">' + Number(baRank).toFixed(2) + '%</span>' : '');
+    } else if (bioIsNumeric(baRank)) {
+      baCell = Number(baRank).toFixed(2) + '%';
+    } else if (row.ba_status) {
+      baCell = '<span class="neo-badge neo-badge-muted">' + neoEscape(bioFormatStatusCode(row.ba_status)) + '</span>';
     }
-    const score = (row.composite_score !== null && row.composite_score !== undefined) ? Number(row.composite_score).toFixed(3) : '—';
-    const badges = [];
-    if (row.self_hit === false) badges.push('<span class="neo-badge neo-badge-ok">未命中正常蛋白</span>');
-    else if (row.self_hit === true) badges.push('<span class="neo-badge neo-badge-danger">命中正常蛋白</span>');
-    if (row.esm2_mut_wt_detail) badges.push('<span class="neo-badge neo-badge-ok">v5-beta Mut-WT</span>');
-    if (row.nmd_risk === 'candidate' || row.nmd_risk === 'possible') badges.push('<span class="neo-badge neo-badge-warn">⚠ NMD 风险</span>');
-    if (row.low_complexity === true) badges.push('<span class="neo-badge neo-badge-muted">低复杂度</span>');
-    if (!badges.length) badges.push('<span class="neo-badge neo-badge-muted">常规</span>');
-    const source = [row.gene_symbol || '', row.event_id || '', row.event_type || ''].filter(Boolean).join(' · ');
+
+    // 3. 加工 (Processing)
+    const procCell = bioIsNumeric(row.processing_total_score)
+      ? Number(row.processing_total_score).toFixed(2)
+      : (row.processing_status ? '<span class="neo-badge neo-badge-muted">' + neoEscape(bioFormatStatusCode(row.processing_status)) + '</span>' : '—');
+
+    // 4. 稳定性 (Stability)
+    const stabH = bioIsNumeric(row.stability_hours) ? row.stability_hours : row.stability_half_life;
+    const stabRank = row.stability_rank;
+    let stabCell = '—';
+    if (bioIsNumeric(stabH)) {
+      stabCell = Number(stabH).toFixed(2) + ' h' + (bioIsNumeric(stabRank) ? '<span class="neo-dim-sub">' + Number(stabRank).toFixed(2) + '%</span>' : '');
+    } else if (bioIsNumeric(stabRank)) {
+      stabCell = Number(stabRank).toFixed(2) + '%';
+    } else if (row.stability_status) {
+      stabCell = '<span class="neo-badge neo-badge-muted">' + neoEscape(bioFormatStatusCode(row.stability_status)) + '</span>';
+    }
+
+    // 5. 免疫原性 (IM) — 缺失/不支持明确显示状态码，绝不显示 0
+    const hasRowEsm2 = bioIsNumeric(row.esm2_immunogenicity);
+    const hasRowCalis = bioIsNumeric(row.immunogenicity_score);
+    let immCell = '';
+    if (hasRowEsm2) {
+      immCell = Number(row.esm2_immunogenicity).toFixed(4);
+      if (row.esm2_fusion_tier) {
+        const ft = String(row.esm2_fusion_tier);
+        const ftCls = ft.indexOf('1') >= 0 ? 'neo-badge-ok' : (ft.indexOf('2') >= 0 ? 'neo-badge-warn' : 'neo-badge-muted');
+        immCell += ' <span class="neo-badge ' + ftCls + '">' + neoEscape(ft) + '</span>';
+      }
+      if (hasRowCalis) {
+        immCell += '<span class="neo-dim-sub">Calis ' + Number(row.immunogenicity_score).toFixed(3) + '</span>';
+      }
+    } else {
+      const esm2StatusRaw = row.esm2_status || row.esm2_skip_reason || '';
+      const alleleNorm = String(row.best_allele || '').trim().toUpperCase();
+      let esm2Note = '';
+      if (esm2StatusRaw) {
+        esm2Note = '<span class="neo-badge neo-badge-muted">' + neoEscape(bioFormatStatusCode(esm2StatusRaw)) + '</span>';
+      } else if (hasEsm2 && alleleNorm && !BIO_ESM2_SUPPORTED_HLAS.has(alleleNorm)) {
+        esm2Note = '<span class="neo-badge neo-badge-muted" title="ESM-2 微服务仅覆盖 18 个 HLA-I 等位基因，未评估不等于 0 分">ESM-2 不支持该 HLA</span>';
+      }
+      if (hasRowCalis) {
+        immCell = Number(row.immunogenicity_score).toFixed(3) + (esm2Note ? '<span class="neo-dim-sub">' + esm2Note + '</span>' : '');
+      } else {
+        immCell = esm2Note || '—';
+      }
+    }
+
+    const score = bioIsNumeric(row.composite_score) ? Number(row.composite_score).toFixed(3) : '—';
+    const overlapGroup = bioDetectOverlapGroup(row);
+
+    // 溯源元信息：gene / event / transcript_id / frame_status / origin_region / isoform_ambiguity_count
+    const sourceMain = [row.gene_symbol || '', row.event_id || '', row.event_type || ''].filter(Boolean).join(' · ') || '—';
+    const provTags = [];
+    if (row.transcript_id) provTags.push('<span class="neo-badge neo-badge-muted" title="转录本 ID">' + neoEscape(row.transcript_id) + '</span>');
+    const frameLabel = bioFormatFrameStatus(row.frame_status);
+    if (frameLabel) provTags.push('<span class="neo-badge ' + (String(row.frame_status).toLowerCase().indexOf('shift') >= 0 ? 'neo-badge-warn' : 'neo-badge-muted') + '">' + neoEscape(frameLabel) + '</span>');
+    const originLabel = bioFormatOriginRegion(row);
+    if (originLabel) provTags.push('<span class="neo-badge neo-badge-info" title="候选肽来源区域">' + neoEscape(originLabel) + '</span>');
+    const isoAmb = Number(row.isoform_ambiguity_count);
+    if (Number.isFinite(isoAmb) && isoAmb > 1) {
+      provTags.push('<span class="neo-badge neo-badge-warn" title="该事件在多个候选编码转录本上均可产生新肽，存在异构体歧义">多异构体 ×' + isoAmb + '</span>');
+    }
+    const provSub = provTags.length ? '<div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">' + provTags.join('') + '</div>' : '<span class="neo-meta-sub">溯源：—</span>';
+
+    // 正常背景 + 去重重叠 + 风险标记
+    const bgHtml = bioFormatNormalBackground(row);
+    const riskBadges = [];
+    if (overlapGroup) {
+      riskBadges.push('<span class="neo-badge neo-badge-warn" title="同源算法重叠（如 IEDB netmhcpan_el-4.1 与 NetMHCpan），不计为独立多工具验证">去重重叠: ' + neoEscape(overlapGroup) + '</span>');
+    }
+    if (row.esm2_mut_wt_detail) riskBadges.push('<span class="neo-badge neo-badge-ok">v5-beta Mut-WT</span>');
+    if (row.nmd_risk === 'candidate' || row.nmd_risk === 'possible') riskBadges.push('<span class="neo-badge neo-badge-warn">⚠ NMD 风险</span>');
+    if (row.low_complexity === true) riskBadges.push('<span class="neo-badge neo-badge-muted">低复杂度</span>');
+
     const pepHtml = Array.isArray(row.esm2_residue_weights)
       ? renderHotspot(row.peptide, row.esm2_residue_weights)
       : neoEscape(row.peptide);
+
     return '<tr>'
       + '<td>' + neoEscape(row.rank) + '</td>'
-      + '<td style="font-family:var(--font-mono,monospace);font-weight:500;">' + pepHtml + '</td>'
-      + '<td>' + neoEscape(source || '—') + '</td>'
-      + '<td>' + neoEscape(row.best_allele || '—') + '</td>'
-      + '<td style="white-space:nowrap;">' + pct + '<span class="pep-tier ' + tierCls + '">' + tierLabel + '</span></td>'
-      + '<td>' + proc + '</td>'
+      + '<td style="font-family:var(--font-mono,monospace);font-weight:500;">' + pepHtml + (mhcTag ? '<div style="margin-top:3px;">' + mhcTag + '</div>' : '') + '</td>'
+      + '<td style="min-width:210px;">' + neoEscape(sourceMain) + provSub + '</td>'
+      + '<td style="white-space:nowrap;">' + neoEscape(row.best_allele || '—') + '</td>'
+      + '<td style="white-space:nowrap;">' + elCell + '</td>'
+      + '<td style="white-space:nowrap;">' + baCell + '</td>'
+      + '<td>' + procCell + '</td>'
+      + '<td style="white-space:nowrap;">' + stabCell + '</td>'
       + '<td style="white-space:nowrap;">' + immCell + '</td>'
       + '<td style="white-space:nowrap;">' + score + ' <span class="neo-badge neo-badge-muted">' + neoEscape(row.evidence_tier || 'D') + '</span></td>'
-      + '<td>' + badges.join('') + '</td>'
+      + '<td style="min-width:220px;"><div style="display:flex;gap:4px;flex-wrap:wrap;">' + bgHtml + riskBadges.join('') + '</div></td>'
       + '</tr>';
   }).join('');
-  body.innerHTML = '<div class="table-container" style="max-height:520px;overflow:auto;"><table><thead><tr>' + head + '</tr></thead><tbody>' + htmlRows + '</tbody></table></div>';
+
+  body.innerHTML = '<div class="table-container" style="max-height:540px;overflow:auto;"><table><thead><tr>' + head + '</tr></thead><tbody>' + htmlRows + '</tbody></table></div>'
+    + bioRenderPagerHtml('neo', rows.length, neoPage, neoPageSize);
+
   body.querySelectorAll('th[data-neo-sort]').forEach(th => {
     th.addEventListener('click', () => neoSortRanked(th.getAttribute('data-neo-sort')));
   });
+  const sizeSel = body.querySelector('select[data-pager-size="neo"]');
+  if (sizeSel) {
+    sizeSel.addEventListener('change', () => {
+      neoPageSize = Number(sizeSel.value) || 50;
+      neoPage = 1;
+      renderNeoRankedTable();
+    });
+  }
+  body.querySelectorAll('button[data-pager-target="neo"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const act = btn.getAttribute('data-pager-action');
+      if (act === 'prev' && neoPage > 1) { neoPage -= 1; renderNeoRankedTable(); }
+      else if (act === 'next' && neoPage < totalPages) { neoPage += 1; renderNeoRankedTable(); }
+    });
+  });
 }
-
+// 中文维护说明：渲染 renderNeoEpitopeMatches；输入参数：matches；交互行为见下方实现。
 function renderNeoEpitopeMatches(matches) {
   const box = document.getElementById('neo-epitope-matches');
   if (!box) return;
@@ -2425,7 +2820,7 @@ function renderNeoResultFiles(data) {
     box.appendChild(link);
   });
 }
-
+// 中文维护说明：处理 neoTriggerDownload；输入参数：filename, content, mime；交互行为见下方实现。
 function neoTriggerDownload(filename, content, mime) {
   const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
   const url = URL.createObjectURL(blob);
@@ -2434,23 +2829,30 @@ function neoTriggerDownload(filename, content, mime) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
-
+// 中文维护说明：导出 exportNeoFilteredFasta；输入参数：无；交互行为见下方实现。
 function exportNeoFilteredFasta() {
   const rows = neoFilteredRows();
   if (!rows.length) return;
   const lines = rows.map(r => '>' + [r.rank, r.gene_symbol || 'NA', r.event_id || 'NA', r.best_allele || 'noHLA', r.binding_tier || 'unknown'].join('|') + NEO_LF + r.peptide);
   neoTriggerDownload('neoantigen_candidates.fasta', lines.join(NEO_LF) + NEO_LF, 'text/plain;charset=utf-8');
 }
-
+// 中文维护说明：导出 exportNeoFilteredCsv；输入参数：无；交互行为见下方实现。
 function exportNeoFilteredCsv() {
   const rows = neoFilteredRows();
   if (!rows.length) return;
-  const cols = ['rank', 'peptide', 'length', 'gene_symbol', 'event_id', 'event_type', 'best_allele', 'percentile_rank', 'binding_tier', 'processing_total_score', 'immunogenicity_score', 'esm2_v4_score', 'esm2_immunogenicity', 'esm2_fusion_score', 'esm2_fusion_tier', 'composite_score', 'evidence_tier', 'self_hit', 'low_complexity', 'nmd_risk'];
+  const cols = [
+    'rank', 'peptide', 'length', 'mhc_class', 'gene_symbol', 'event_id', 'event_type',
+    'transcript_id', 'frame_status', 'origin_region', 'isoform_ambiguity_count',
+    'best_allele', 'percentile_rank', 'binding_tier', 'ba_affinity_nm',
+    'processing_total_score', 'stability_hours', 'immunogenicity_score',
+    'esm2_v4_score', 'esm2_immunogenicity', 'esm2_status', 'esm2_fusion_score', 'esm2_fusion_tier',
+    'overlap_group', 'composite_score', 'evidence_tier', 'novelty_status', 'self_hit', 'low_complexity', 'nmd_risk'
+  ];
   const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const lines = [cols.join(',')].concat(rows.map(r => cols.map(c => esc(r[c])).join(',')));
   neoTriggerDownload('neoantigen_synthesis_list.csv', '\\uFEFF' + lines.join(NEO_LF) + NEO_LF, 'text/csv;charset=utf-8');
 }
-
+// 中文维护说明：处理 revealNeoResult；输入参数：无；交互行为见下方实现。
 async function revealNeoResult() {
   if (!neoResultDir) return;
   try {
@@ -2491,6 +2893,8 @@ const pepState = {
   predictions: [],
   sortKey: 'percentile_rank',
   sortDir: 1,
+  page: 1,
+  pageSize: 50,
   bound: false,
   projectOutput: ''
 };
@@ -2662,10 +3066,12 @@ async function pepLoadMeta() {
     ].forEach(([opt, sel]) => {
       if (opt && sel) {
         opt.disabled = !ready;
-        opt.textContent = 'MHCflurry（本地，' + (ready ? '可用' : '未安装') + '）';
+        opt.textContent = 'MHCflurry（本地离线，' + (ready ? '可用' : '未安装') + '）';
         if (!ready && sel.value === 'local') sel.value = 'iedb';
       }
     });
+    updateNeoEgressBox();
+    updatePepEgressBox();
     const label = document.getElementById('pep-capabilities');
     const esm2 = (payload.predictors || {}).esm2_lora || {};
     const esm2Tag = esm2.available
@@ -2704,6 +3110,7 @@ function pepInitPage() {
   pepBindOnce();
   pepUpdateProjectState();
   pepRenderChips();
+  updatePepEgressBox();
   const textarea = document.getElementById('pep-sequences');
   if (textarea) textarea.focus();
   if (!pepState.loaded) {
@@ -2733,6 +3140,24 @@ function pepSortValue(row, key) {
   if (key === 'score') return pepScoreValue(row);
   return String(row[key] == null ? '' : row[key]).toLowerCase();
 }
+// 中文维护说明：处理 pepResetPageAndRender；输入参数：无；交互行为见下方实现。
+function pepResetPageAndRender() {
+  pepState.page = 1;
+  pepRenderPredictionTable();
+}
+// 中文备注：按当前 MHC 分轨与关键词过滤直接预测结果行。
+function pepFilteredPredictions() {
+  const mhcFilter = (document.getElementById('pep-filter-mhc') || {}).value || 'all';
+  const query = ((document.getElementById('pep-filter-search') || {}).value || '').trim().toLowerCase();
+  return pepState.predictions.filter(row => {
+    if (mhcFilter !== 'all' && bioInferMhcClass(row) !== mhcFilter) return false;
+    if (query) {
+      const blob = [row.peptide, row.allele, row.method_label, row.method, row.overlap_group, row.dimension].join(' ').toLowerCase();
+      if (!blob.includes(query)) return false;
+    }
+    return true;
+  });
+}
 // 中文备注：切换多肽预测结果表的排序字段与升降序并重新渲染。
 function pepSortBy(key) {
   if (pepState.sortKey === key) {
@@ -2741,17 +3166,79 @@ function pepSortBy(key) {
     pepState.sortKey = key;
     pepState.sortDir = key === 'percentile_rank' ? 1 : -1;
   }
+  pepState.page = 1;
   pepRenderPredictionTable();
 }
-// 中文备注：渲染多肽结合亲和力与分级预测结果表格。
+// 中文备注：推断单条预测记录所属的五维证据类别标签。
+function pepDimensionLabel(row) {
+  const dim = String(row.evidence_dimension || row.dimension || '').trim().toUpperCase();
+  if (dim === 'EL' || dim === 'PRESENTATION') return '呈递 (EL)';
+  if (dim === 'BA' || dim === 'BINDING' || dim === 'AFFINITY') return '结合 (BA)';
+  if (dim === 'PROCESSING') return '加工 (Processing)';
+  if (dim === 'STABILITY') return '稳定性 (Stability)';
+  if (dim === 'IM' || dim === 'IMMUNOGENICITY') return '免疫原性 (IM)';
+  const m = String(row.method || row.method_label || '').toLowerCase();
+  if (m.indexOf('stab') >= 0) return '稳定性 (Stability)';
+  if (m.indexOf('proc') >= 0 || m.indexOf('chop') >= 0 || m.indexOf('tap') >= 0) return '加工 (Processing)';
+  if (m.indexOf('_ba') >= 0 || m.indexOf('affinity') >= 0) return '结合 (BA)';
+  if (m.indexOf('esm') >= 0 || m.indexOf('immuno') >= 0 || m.indexOf('prime') >= 0) return '免疫原性 (IM)';
+  if (m.indexOf('_el') >= 0 || m.indexOf('mhcnp') >= 0 || m.indexOf('presentation') >= 0 || m.indexOf('netmhc') >= 0 || m.indexOf('mhcflurry') >= 0) return '呈递 (EL)';
+  return '—';
+}
+// 中文备注：渲染多肽结合亲和力与分级预测结果表格（客户端分页，默认 50 行/页）。
 function pepRenderPredictionTable() {
   const box = document.getElementById('pep-results');
+  const filterBar = document.getElementById('pep-filter-bar');
+  const countEl = document.getElementById('pep-filter-count');
+  const mhcBanner = document.getElementById('pep-mhc-banner');
+  const condBanner = document.getElementById('pep-filter-banner');
   if (!box) return;
-  const rows = pepState.predictions.slice();
-  if (!rows.length) {
+  const allRows = pepState.predictions.slice();
+  if (filterBar) filterBar.style.display = allRows.length ? 'flex' : 'none';
+  if (!allRows.length) {
+    if (mhcBanner) mhcBanner.style.display = 'none';
+    if (condBanner) condBanner.style.display = 'none';
     box.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">暂无预测结果。</p>';
+    const expBtn0 = document.getElementById('pep-export-csv');
+    if (expBtn0) expBtn0.style.display = 'none';
     return;
   }
+
+  const mhcFilter = (document.getElementById('pep-filter-mhc') || {}).value || 'all';
+  const query = ((document.getElementById('pep-filter-search') || {}).value || '').trim();
+  const allC1 = allRows.filter(r => bioInferMhcClass(r) === 'class1').length;
+  const allC2 = allRows.filter(r => bioInferMhcClass(r) === 'class2').length;
+  if (mhcBanner) {
+    if (allC1 > 0 && allC2 > 0 && mhcFilter === 'all') {
+      mhcBanner.style.display = 'block';
+      mhcBanner.textContent = 'MHC-I / MHC-II 分轨提示：当前包含 MHC-I（' + allC1 + ' 条）与 MHC-II（' + allC2
+        + ' 条）。两类分子的 %Rank 与分数不可混算比较，请使用上方 MHC 筛选分轨查看。';
+    } else if (mhcFilter === 'class1' || mhcFilter === 'class2') {
+      mhcBanner.style.display = 'block';
+      mhcBanner.textContent = '当前为 ' + (mhcFilter === 'class1' ? 'MHC-I' : 'MHC-II') + ' 独立分轨视图。';
+    } else {
+      mhcBanner.style.display = 'none';
+    }
+  }
+
+  const rows = pepFilteredPredictions();
+  if (countEl) countEl.textContent = '匹配 ' + rows.length + ' / ' + allRows.length + ' 条';
+  if (condBanner) {
+    const conds = [
+      'MHC 视图：' + (mhcFilter === 'class1' ? '仅 MHC-I' : (mhcFilter === 'class2' ? '仅 MHC-II' : '全部（I=' + allC1 + ', II=' + allC2 + '）')),
+      '排序：' + pepState.sortKey + (pepState.sortDir === 1 ? ' 升序' : ' 降序'),
+      '分页：' + pepState.pageSize + ' 行/页'
+    ];
+    if (query) conds.push('关键词："' + query + '"');
+    condBanner.style.display = 'block';
+    condBanner.textContent = '当前筛选条件：' + conds.join(' ｜ ');
+  }
+
+  if (!rows.length) {
+    box.innerHTML = '<p style="color:var(--text-muted);font-size:13px;">当前筛选条件下无匹配记录，可调整上方 MHC 类别或搜索词。</p>';
+    return;
+  }
+
   const key = pepState.sortKey;
   const dir = pepState.sortDir;
   rows.sort((a, b) => {
@@ -2761,47 +3248,72 @@ function pepRenderPredictionTable() {
     if (left > right) return 1 * dir;
     return String(a.peptide || '').localeCompare(String(b.peptide || ''));
   });
+
+  const totalPages = Math.max(1, Math.ceil(rows.length / pepState.pageSize));
+  if (pepState.page > totalPages) pepState.page = totalPages;
+  if (pepState.page < 1) pepState.page = 1;
+  const pageStart = (pepState.page - 1) * pepState.pageSize;
+  const pageRows = rows.slice(pageStart, pageStart + pepState.pageSize);
+
   const header = '<th style="white-space:nowrap;">#</th>' + [
-    ['peptide', '肽段'], ['allele', 'HLA'],
-    ['method', '方法'], ['percentile_rank', 'percentile rank（<0.5 强 / <2 弱）'], ['score', '分数（EL / 加工总分，不可比）']
+    ['peptide', '肽段 (MHC)'],
+    ['allele', 'HLA'],
+    ['method', '方法 / 证据维度'],
+    ['percentile_rank', '% Rank（<0.5 强 / <2 弱）'],
+    ['score', '分值 / 状态（不同维度不可横向比较）']
   ].map(([column, text]) => {
     const marker = pepState.sortKey === column ? (pepState.sortDir === 1 ? ' ▲' : ' ▼') : '';
     return '<th data-sort="' + column + '" style="cursor:pointer;white-space:nowrap;">'
       + pepEscape(text) + marker + '</th>';
   }).join('');
-  const body = rows.map((row, index) => {
+
+  const body = pageRows.map((row, index) => {
     const method = row.method_label || row.method || '';
+    const dimLabel = pepDimensionLabel(row);
+    const mhcCls = bioInferMhcClass(row);
+    const mhcTag = mhcCls === 'class1'
+      ? ' <span class="neo-badge neo-badge-info">MHC-I</span>'
+      : (mhcCls === 'class2' ? ' <span class="neo-badge neo-badge-warn">MHC-II</span>' : '');
+    const overlap = bioDetectOverlapGroup(row);
+    const overlapTag = overlap
+      ? ' <span class="neo-badge neo-badge-warn" title="同源模型重叠，不计为独立证据">重叠: ' + pepEscape(overlap) + '</span>'
+      : '';
     const rankValue = Number(row.percentile_rank);
-    const hasRank = row.percentile_rank !== null && row.percentile_rank !== undefined
+    const hasRank = row.percentile_rank !== null && row.percentile_rank !== undefined && row.percentile_rank !== ''
       && Number.isFinite(rankValue);
     let tierClass = 'pep-tier-unknown';
-    let tierText = '无 rank';
+    let tierText = row.status_code ? bioFormatStatusCode(row.status_code) : '无 rank';
     if (hasRank && rankValue < 0.5) { tierClass = 'pep-tier-strong'; tierText = '强结合'; }
     else if (hasRank && rankValue < 2) { tierClass = 'pep-tier-weak'; tierText = '弱结合'; }
     else if (hasRank) { tierClass = 'pep-tier-none'; tierText = '非结合'; }
     const percentile = (hasRank ? pepEscape(row.percentile_rank) : '—')
-      + '<span class="pep-tier ' + tierClass + '">' + tierText + '</span>';
+      + '<span class="pep-tier ' + tierClass + '">' + pepEscape(tierText) + '</span>';
     const scoreValue = pepScoreValue(row);
-    const score = scoreValue === Number.POSITIVE_INFINITY ? '—' : pepEscape(scoreValue);
+    const score = scoreValue === Number.POSITIVE_INFINITY
+      ? (row.status_code ? '<span class="neo-badge neo-badge-muted">' + pepEscape(bioFormatStatusCode(row.status_code)) + '</span>' : '—')
+      : pepEscape(scoreValue);
     return '<tr>'
-      + '<td>' + (index + 1) + '</td>'
-      + '<td style="font-family:var(--font-mono,monospace);">' + pepEscape(row.peptide) + '</td>'
+      + '<td>' + (pageStart + index + 1) + '</td>'
+      + '<td style="font-family:var(--font-mono,monospace);">' + pepEscape(row.peptide) + mhcTag + '</td>'
       + '<td>' + pepEscape(row.allele) + '</td>'
-      + '<td>' + pepEscape(method) + '</td>'
+      + '<td>' + pepEscape(method) + ' <span class="neo-badge neo-badge-muted">' + pepEscape(dimLabel) + '</span>' + overlapTag + '</td>'
       + '<td>' + percentile + '</td>'
       + '<td>' + score + '</td>'
       + '</tr>';
   }).join('');
+
   box.innerHTML = '<div class="table-container" style="max-height:460px;overflow:auto;">'
     + '<table><thead><tr>' + header + '</tr></thead><tbody>' + body + '</tbody></table></div>'
+    + bioRenderPagerHtml('pep', rows.length, pepState.page, pepState.pageSize)
     + '<div style="font-size:12px;color:var(--text-muted);margin-top:6px;">共 '
     + rows.length + ' 行（肽段 × HLA × 方法）。点击表头可排序。'
-    + '强结合 &lt;0.5、弱结合 0.5~2、其余不列为候选；EL 分数与加工总分量纲不同，不可横向比较。</div>'
+    + '强结合 &lt;0.5、弱结合 0.5~2、其余不列为候选；结合(BA)、加工(Processing)、呈递(EL)、稳定性(Stability)与免疫原性(IM)量纲不同，不可横向比较。</div>'
     + '<div id="pep-tier-summary" class="trace-meta" style="margin-top:6px;"></div>';
+
   const tierCounts = { strong: 0, weak: 0, none: 0, unknown: 0 };
   rows.forEach(function (row) {
     const value = Number(row.percentile_rank);
-    if (row.percentile_rank === null || row.percentile_rank === undefined || !Number.isFinite(value)) {
+    if (row.percentile_rank === null || row.percentile_rank === undefined || row.percentile_rank === '' || !Number.isFinite(value)) {
       tierCounts.unknown += 1;
     } else if (value < 0.5) { tierCounts.strong += 1; }
     else if (value < 2) { tierCounts.weak += 1; }
@@ -2819,9 +3331,25 @@ function pepRenderPredictionTable() {
   box.querySelectorAll('th[data-sort]').forEach(th => {
     th.addEventListener('click', () => pepSortBy(th.getAttribute('data-sort')));
   });
+  const sizeSel = box.querySelector('select[data-pager-size="pep"]');
+  if (sizeSel) {
+    sizeSel.addEventListener('change', () => {
+      pepState.pageSize = Number(sizeSel.value) || 50;
+      pepState.page = 1;
+      pepRenderPredictionTable();
+    });
+  }
+  box.querySelectorAll('button[data-pager-target="pep"]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const act = btn.getAttribute('data-pager-action');
+      if (act === 'prev' && pepState.page > 1) { pepState.page -= 1; pepRenderPredictionTable(); }
+      else if (act === 'next' && pepState.page < totalPages) { pepState.page += 1; pepRenderPredictionTable(); }
+    });
+  });
   const expBtn = document.getElementById('pep-export-csv');
   if (expBtn) expBtn.style.display = rows.length ? 'inline-flex' : 'none';
 }
+// 中文维护说明：处理 pepExportCsv；输入参数：无；交互行为见下方实现。
 function pepExportCsv() {
   if (!pepState.predictions.length) return;
   const cols = ['peptide', 'allele', 'method_label', 'percentile_rank', 'score', 'total_score'];
@@ -2885,13 +3413,24 @@ async function pepPredict() {
     pepSetStatus(status, '单次最多 8 个 HLA 型别，当前输入 ' + alleles.length + ' 个；请分批预测。', 'error');
     return;
   }
+  const predictorVal = document.getElementById('pep-predictor').value;
+  const lookupVal = document.getElementById('pep-lookup').checked;
+  if (bioIsExternalPredictor(predictorVal) || lookupVal) {
+    updatePepEgressBox();
+    const egressCb = document.getElementById('pep-egress-confirm');
+    if (egressCb && !egressCb.checked) {
+      pepSetStatus(status, '当前预测配置会将候选肽与患者 HLA 发往外部服务，请先勾选上方「外部预测数据外发合规提示」确认框，或切换为 local / none。', 'error');
+      egressCb.focus();
+      return;
+    }
+  }
   const payload = {
     peptides: peptides,
     alleles: alleles,
     mhc_class: document.getElementById('pep-mhc-class').value,
-    predictor: document.getElementById('pep-predictor').value,
+    predictor: predictorVal,
     processing: document.getElementById('pep-processing').checked,
-    lookup_epitopes: document.getElementById('pep-lookup').checked
+    lookup_epitopes: lookupVal
   };
   button.disabled = true;
   button.style.opacity = '.55';
@@ -2905,6 +3444,7 @@ async function pepPredict() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(pepErrorDetail(response, data, '预测失败'));
     pepState.predictions = data.predictions || [];
+    pepState.page = 1;
     pepRenderErrors(data.errors || []);
     pepRenderPredictionTable();
     pepRenderEpitopes(data.epitope_matches || []);
@@ -2957,6 +3497,7 @@ function traceShort(value, limit) {
   text = String(text || '');
   return text.length > limit ? text.slice(0, limit) + '…' : text;
 }
+// 中文维护说明：处理 traceBadge；输入参数：source；交互行为见下方实现。
 function traceBadge(source) {
   const key = String(source || 'rule');
   const labels = { llm: '模型决策', rule: '规则链', reflection: '反思纠错', episodic: '经验记忆', replay: '重放' };
@@ -3155,6 +3696,7 @@ function missionPoll(jobId, onDone, onTick) {
   };
   tick();
 }
+// 中文维护说明：处理 missionGenerate；输入参数：无；交互行为见下方实现。
 async function missionGenerate() {
   missionSetStatus('正在生成计划…');
   const payload = { query: document.getElementById('mission-query').value.trim() };
@@ -3195,6 +3737,7 @@ function missionCollectPlan() {
     source: 'user', created_at: base.created_at || '', notes: base.notes || []
   };
 }
+// 中文维护说明：处理 missionRun；输入参数：无；交互行为见下方实现。
 async function missionRun() {
   const inputDir = document.getElementById('mission-input').value.trim();
   if (!inputDir) { missionSetStatus('请先填写输入数据目录。'); return; }
@@ -3325,7 +3868,6 @@ function navigateTo(page) {
   if (page === 'peptide') { page = 'neoantigen'; targetMode = 'direct'; }
   if (!document.getElementById('page-' + page)) return;
   closeProjectDetail();
-  const previousPage = state.currentPage;
   toggleNavigation(false);
   document.querySelectorAll('.nav-item').forEach(item => {
     if (item.dataset.page === page) item.setAttribute('aria-current', 'page');
@@ -3336,7 +3878,6 @@ function navigateTo(page) {
   document.querySelectorAll('.page').forEach(p => { p.classList.toggle('active', p.id === `page-${page}`); });
   state.currentPage = page;
   syncFluidMarker();
-  animateWorkspace(previousPage, page);
   document.getElementById('workspace-content').focus({preventScroll:true});
   window.scrollTo({top:0, behavior:'instant'});
   if (page === 'dashboard') loadDashboard();
@@ -3346,7 +3887,7 @@ function navigateTo(page) {
     neoInitPage();
   }
   if (page === 'explorer') loadExplorer();
-  if (page === 'settings') { loadModelConfig(); loadEsm2Config(false); loadMcpServers(); }
+  if (page === 'settings') { loadModelConfig(); loadEsm2Config(false); }
   if (page === 'trace') loadDecisionTrace();
   if (page === 'mission') missionGenerate();
 }
@@ -3990,7 +4531,7 @@ async function exploreGene() {
           const fdr = fmtFdr(e.fdr);
           const score = e.score !== undefined ? Number(e.score).toFixed(3) : '-';
           const sigLevel = e.fdr < 0.001 ? '***' : e.fdr < 0.01 ? '**' : e.fdr < 0.05 ? '*' : '';
-          const sigColor = e.fdr < 0.001 ? '#dc2626' : e.fdr < 0.01 ? '#f59e0b' : e.fdr < 0.05 ? '#059669' : '#94a3b8';
+          const sigColor = e.fdr < 0.001 ? '#a6473f' : e.fdr < 0.01 ? '#8c6220' : e.fdr < 0.05 ? '#2e6b57' : '#7e8b95';
           
           return `<tr style="border-bottom: 1px solid var(--border);">
             <td style="padding: 12px 16px; font-family: monospace;">${e.event_id || '-'}</td>
@@ -4032,16 +4573,16 @@ async function exploreGene() {
       
       <div class="grid grid-3" style="margin-bottom: 28px;">
         <div style="background: var(--gray-100); padding: 20px; border-radius: var(--radius); text-align: center;">
-          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #0e7490; font-weight: 600; margin-bottom: 8px;">总事件数</div>
-          <div style="font-size: 28px; font-weight: 600; color: #0e7490;">${geneEvents.length}</div>
+          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">总事件数</div>
+          <div style="font-size: 28px; font-weight: 600; color: var(--accent);">${geneEvents.length}</div>
         </div>
         <div style="background: var(--gray-100); padding: 20px; border-radius: var(--radius); text-align: center;">
-          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #065f46; font-weight: 600; margin-bottom: 8px;">显著事件</div>
-          <div style="font-size: 28px; font-weight: 600; color: #065f46;">${significantEvents.length}</div>
+          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">显著事件</div>
+          <div style="font-size: 28px; font-weight: 600; color: var(--text);">${significantEvents.length}</div>
         </div>
         <div style="background: var(--gray-100); padding: 20px; border-radius: var(--radius); text-align: center;">
-          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #7c3aed; font-weight: 600; margin-bottom: 8px;">平均 |ΔPSI|</div>
-          <div style="font-size: 28px; font-weight: 600; color: #7c3aed;">${avgDeltaPSI.toFixed(3)}</div>
+          <div style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px;">平均 |ΔPSI|</div>
+          <div style="font-size: 28px; font-weight: 600; color: var(--text);">${avgDeltaPSI.toFixed(3)}</div>
         </div>
       </div>
       
@@ -4066,6 +4607,7 @@ async function exploreGene() {
     </div>
   `;
 }
+// 中文维护说明：处理 generateReport；输入参数：format；交互行为见下方实现。
 async function generateReport(format) {
   if (!state.currentProject) { 
     AppNotify.toast('请先选择一个项目', 'warning'); 
@@ -4373,7 +4915,7 @@ async function startAnalysis() {
     });
   }
 }
-
+// 中文维护说明：执行 runAnalysisOnDir；输入参数：analysisQuery, inputDir, projectName, statusDiv；交互行为见下方实现。
 function runAnalysisOnDir(analysisQuery, inputDir, projectName, statusDiv) {
   const prevLatest = (state.projects && state.projects[0] && state.projects[0].project_id) || null;
   statusDiv.innerHTML = '<span class="status status-running"><span class="status-dot"></span>分析中（预计 3-6 分钟）...</span>';
@@ -4466,7 +5008,7 @@ function ingestEsc(value) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
-
+// 中文维护说明：处理 ingestLevel；输入参数：level；交互行为见下方实现。
 function ingestLevel(level) {
   if (level === 'high') return ingestT('高', 'high');
   if (level === 'medium') return ingestT('中', 'medium');
@@ -4893,7 +5435,7 @@ document.addEventListener('keydown', function (event) {
 document.addEventListener('epitoperank:language', function () {
   if (ingestState) renderIngestModal();
 });
-
+// 中文维护说明：处理 viewEventDetails；输入参数：eventId；交互行为见下方实现。
 function viewEventDetails(eventId) { 
   const event = state.events.find(e => (e.event_id || e.id) === eventId);
   if (!event) { AppNotify.toast('事件未找到', 'warning'); return; }
@@ -4907,12 +5449,12 @@ function viewEventDetails(eventId) {
   
   // Determine significance level
   let sigLevel = 'ns';
-  let sigColor = '#94a3b8';
+  let sigColor = '#7e8b95';
   if (fdr !== 'N/A') {
     const fdrNum = parseFloat(String(fdr).replace('<', ''));
-    if (fdrNum < 0.001) { sigLevel = '***'; sigColor = '#dc2626'; }
-    else if (fdrNum < 0.01) { sigLevel = '**'; sigColor = '#f59e0b'; }
-    else if (fdrNum < 0.05) { sigLevel = '*'; sigColor = '#059669'; }
+    if (fdrNum < 0.001) { sigLevel = '***'; sigColor = '#a6473f'; }
+    else if (fdrNum < 0.01) { sigLevel = '**'; sigColor = '#8c6220'; }
+    else if (fdrNum < 0.05) { sigLevel = '*'; sigColor = '#2e6b57'; }
   }
   
   // Biological interpretation based on delta PSI
@@ -4920,10 +5462,10 @@ function viewEventDetails(eventId) {
   let impactColor = '';
   const dpsiAbs = Math.abs(parseFloat(dpsi));
   if (dpsi !== 'N/A') {
-    if (dpsiAbs > 0.3) { biologicalImpact = '强效应 - 可能导致蛋白质功能重大改变'; impactColor = '#dc2626'; }
-    else if (dpsiAbs > 0.15) { biologicalImpact = '中等效应 - 可能影响蛋白质结构域'; impactColor = '#f59e0b'; }
-    else if (dpsiAbs > 0.05) { biologicalImpact = '弱效应 - 可能对功能有轻微影响'; impactColor = '#059669'; }
-    else { biologicalImpact = '微小效应 - 可能无显著生物学影响'; impactColor = '#94a3b8'; }
+    if (dpsiAbs > 0.3) { biologicalImpact = '强效应 - 可能导致蛋白质功能重大改变'; impactColor = '#a6473f'; }
+    else if (dpsiAbs > 0.15) { biologicalImpact = '中等效应 - 可能影响蛋白质结构域'; impactColor = '#8c6220'; }
+    else if (dpsiAbs > 0.05) { biologicalImpact = '弱效应 - 可能对功能有轻微影响'; impactColor = '#2e6b57'; }
+    else { biologicalImpact = '微小效应 - 可能无显著生物学影响'; impactColor = '#7e8b95'; }
   }
   
   // Event type descriptions
@@ -4942,12 +5484,12 @@ function viewEventDetails(eventId) {
     <div id="event-detail-modal" style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--white); z-index: 2000; display: flex; align-items: center; justify-content: center;">
       <div style="background: var(--white); border: 1px solid var(--gray-300); border-radius: var(--radius); padding: 0; max-width: 900px; width: 95%; max-height: 90vh; overflow-y: auto;">
         <!-- Header -->
-        <div style="background: var(--black); padding: 32px; color: white; position: relative;">
-          <button onclick="closeEventModal()" style="position: absolute; top: 20px; right: 20px; background: rgba(255,255,255,0.2); border: none; width: 36px; height: 36px; border-radius: 50%; color: white; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.3)'" onmouseout="this.style.background='rgba(255,255,255,0.2)'">×</button>
-          <div style="font-size: 28px; font-weight: 600; margin-bottom: 8px;">${gene}</div>
+        <div style="background: var(--hero-bg); padding: 32px; color: var(--text); position: relative; border-bottom: 1px solid var(--border);">
+          <button onclick="closeEventModal()" style="position: absolute; top: 20px; right: 20px; background: #ffffff; border: 1px solid var(--border); width: 36px; height: 36px; border-radius: 50%; color: var(--text-secondary); font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s;" onmouseover="this.style.background='var(--accent-soft)';this.style.color='var(--accent-strong)'" onmouseout="this.style.background='#ffffff';this.style.color='var(--text-secondary)'">×</button>
+          <div style="font-size: 28px; font-weight: 650; margin-bottom: 8px; color: var(--text);">${gene}</div>
           <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-            <span style="background: rgba(255,255,255,0.15); padding: 6px 14px; border-radius: var(--radius); font-size: 13px; font-weight: 400;">${eventType}</span>
-            <span style="background: rgba(255,255,255,0.15); padding: 6px 14px; border-radius: var(--radius); font-size: 13px; font-weight: 400;">FDR ${ingestEsc(fdr)} ${sigLevel}</span>
+            <span style="background: #ffffff; border: 1px solid var(--accent-ring); color: var(--accent-strong); padding: 6px 14px; border-radius: var(--radius); font-size: 13px; font-weight: 500;">${eventType}</span>
+            <span style="background: #ffffff; border: 1px solid var(--accent-ring); color: var(--accent-strong); padding: 6px 14px; border-radius: var(--radius); font-size: 13px; font-weight: 500;">FDR ${ingestEsc(fdr)} ${sigLevel}</span>
           </div>
         </div>
         
@@ -5061,303 +5603,6 @@ function viewGeneInBrowser(geneSymbol) {
   exploreGene();
 }
 
-// ==================== MCP Tool Console ====================
-const mcpState = { servers: {}, configPath: '', selectedServer: '', tools: [], loading: false };
-
-// 中文备注：生成 MCP 服务器连接状态徽章 HTML。
-function mcpStatusBadge(text, kind) {
-  const badge = document.getElementById('mcp-status');
-  if (!badge) return;
-  badge.textContent = text;
-  badge.className = 'mcp-badge' + (kind ? ' ' + kind : '');
-}
-
-// 中文备注：拉取已配置的内置及外部 MCP 服务器清单与可用工具列表。
-async function loadMcpServers(force) {
-  if (mcpState.loading) return;
-  mcpState.loading = true;
-  mcpStatusBadge('连接中…', '');
-  document.getElementById('mcp-server-hint').textContent = '正在连接 MCP 服务器…';
-  try {
-    const response = await fetch('/api/mcp/servers' + (force ? '?refresh=1' : ''));
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const data = await response.json();
-    mcpState.servers = data.servers || {};
-    mcpState.configPath = data.config_path || '';
-    renderMcpServers();
-  } catch (error) {
-    mcpStatusBadge('连接失败', 'err');
-    document.getElementById('mcp-server-hint').textContent = String(error);
-    document.getElementById('mcp-server-select').innerHTML = '<option value="">无法读取 MCP 配置</option>';
-    document.getElementById('mcp-tool-select').innerHTML = '<option value="">—</option>';
-  } finally {
-    mcpState.loading = false;
-  }
-}
-
-// 中文备注：渲染 MCP 面板中的服务器列表、连接状态与工具下拉选项。
-function renderMcpServers() {
-  const select = document.getElementById('mcp-server-select');
-  const names = Object.keys(mcpState.servers);
-  const connected = names.filter(function (name) { return mcpState.servers[name].status === 'connected'; });
-  if (!names.length) {
-    mcpStatusBadge('未配置', 'err');
-    select.innerHTML = '<option value="">未配置 MCP 服务器</option>';
-    document.getElementById('mcp-server-hint').textContent = '在 ' + (mcpState.configPath || '~/.epitoperank/mcp/servers.json') + ' 中添加服务器';
-    return;
-  }
-  const previous = mcpState.selectedServer;
-  select.innerHTML = '';
-  names.forEach(function (name) {
-    const server = mcpState.servers[name];
-    const option = document.createElement('option');
-    const toolCount = (server.tools || []).length;
-    const tag = server.builtin ? '内置' : (server.via || server.transport || 'MCP');
-    option.value = name;
-    option.textContent = name + ' · ' + tag + ' · ' + toolCount + ' 工具' + (server.status === 'connected' ? '' : '（未连接）');
-    option.disabled = server.status !== 'connected';
-    select.appendChild(option);
-  });
-  const preferred = (connected.indexOf(previous) >= 0 ? previous : connected[0]) || '';
-  select.value = preferred;
-  mcpState.selectedServer = preferred;
-  if (connected.length) {
-    mcpStatusBadge(connected.length + ' / ' + names.length + ' 已连接', 'ok');
-  } else {
-    mcpStatusBadge('未连接', 'err');
-  }
-  onMcpServerChange();
-}
-
-// 中文备注：切换选中的 MCP 服务器时更新其对应的工具列表。
-function onMcpServerChange() {
-  const name = document.getElementById('mcp-server-select').value;
-  mcpState.selectedServer = name;
-  const server = mcpState.servers[name];
-  const toolSelect = document.getElementById('mcp-tool-select');
-  const hint = document.getElementById('mcp-server-hint');
-  if (!server || server.status !== 'connected') {
-    toolSelect.innerHTML = '<option value="">无可用工具</option>';
-    hint.textContent = server ? ('状态：' + server.status + (server.error ? ' · ' + server.error : '')) : '';
-    onMcpToolChange();
-    return;
-  }
-  mcpState.tools = server.tools || [];
-  toolSelect.innerHTML = '';
-  mcpState.tools.forEach(function (tool) {
-    const option = document.createElement('option');
-    option.value = tool.name;
-    option.textContent = tool.name;
-    toolSelect.appendChild(option);
-  });
-  const parts = ['连接方式：' + (server.via || server.transport || 'MCP')];
-  if (server.url) parts.push(server.url);
-  hint.textContent = parts.join(' · ');
-  onMcpToolChange();
-}
-
-// 中文备注：切换选中的 MCP 工具时自动填充参数 JSON 示例模板。
-function onMcpToolChange() {
-  const toolName = document.getElementById('mcp-tool-select').value;
-  const tool = mcpState.tools.find(function (item) { return item.name === toolName; });
-  const desc = document.getElementById('mcp-tool-desc');
-  const args = document.getElementById('mcp-args');
-  if (!tool) {
-    desc.textContent = '选择服务器与工具后调用';
-    args.value = '{}';
-    return;
-  }
-  desc.textContent = tool.description || '（无描述）';
-  args.value = JSON.stringify(buildMcpExample(tool), null, 2);
-}
-
-// 中文备注：根据 MCP 工具的输入 Schema 生成可编辑的 JSON 示例参数。
-function buildMcpExample(tool) {
-  const schema = tool.input_schema || {};
-  const properties = schema.properties || {};
-  const example = {};
-  Object.keys(properties).forEach(function (key) {
-    const spec = properties[key] || {};
-    if (spec.default !== undefined) {
-      example[key] = spec.default;
-    } else if (key === 'project_id' && state.currentProject) {
-      example[key] = state.currentProject;
-    } else if (spec.type === 'integer' || spec.type === 'number') {
-      example[key] = spec.minimum !== undefined ? spec.minimum : 0;
-    } else if (spec.type === 'boolean') {
-      example[key] = false;
-    } else if (spec.enum && spec.enum.length) {
-      example[key] = spec.enum[0];
-    } else {
-      example[key] = '';
-    }
-  });
-  return example;
-}
-
-// 中文备注：从 MCP 工具返回结构中提取可读的文本或 JSON 载荷。
-function extractMcpPayload(result) {
-  if (result === null || result === undefined) return result;
-  if (typeof result !== 'object') return result;
-  const structured = result.structuredContent !== undefined ? result.structuredContent : result.structured_content;
-  if (structured !== undefined) {
-    if (structured && typeof structured === 'object' && !Array.isArray(structured) && Object.keys(structured).length === 1 && typeof structured.result === 'string') {
-      try { return JSON.parse(structured.result); } catch (error) { return structured.result; }
-    }
-    return structured;
-  }
-  if (Array.isArray(result.content)) {
-    const texts = result.content.filter(function (item) {
-      return item && item.type === 'text';
-    }).map(function (item) { return item.text; });
-    const text = texts.join(String.fromCharCode(10));
-    if (text) {
-      try { return JSON.parse(text); } catch (error) { return text; }
-    }
-  }
-  return result;
-}
-
-// 中文备注：向后端 /api/mcp/call 发送选定工具与参数并展示执行结果。
-async function callMcpTool() {
-  const serverName = document.getElementById('mcp-server-select').value;
-  const toolName = document.getElementById('mcp-tool-select').value;
-  const resultEl = document.getElementById('mcp-result');
-  const statusEl = document.getElementById('mcp-call-status');
-  const button = document.getElementById('mcp-call-btn');
-  if (!serverName || !toolName) {
-    statusEl.textContent = '请选择可用的服务器与工具';
-    return;
-  }
-  let args = {};
-  const raw = document.getElementById('mcp-args').value.trim();
-  if (raw) {
-    try {
-      args = JSON.parse(raw);
-    } catch (error) {
-      resultEl.className = 'mcp-result err';
-      resultEl.textContent = '参数不是合法 JSON：' + error.message;
-      return;
-    }
-  }
-  if (!args || typeof args !== 'object' || Array.isArray(args)) {
-    resultEl.className = 'mcp-result err';
-    resultEl.textContent = '参数必须是 JSON 对象，例如 {"project_id": "SPN-XXXX"}';
-    return;
-  }
-  button.disabled = true;
-  statusEl.textContent = '调用中…';
-  resultEl.className = 'mcp-result';
-  resultEl.textContent = '正在通过 MCP 调用 ' + serverName + ' / ' + toolName + ' …';
-  const started = performance.now();
-  try {
-    const response = await fetch('/api/mcp/call', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ server_name: serverName, tool_name: toolName, arguments: args })
-    });
-    const data = await response.json();
-    const elapsed = Math.round(performance.now() - started);
-    if (!response.ok || !data.success) {
-      const message = data.error || (data.detail ? JSON.stringify(data.detail) : ('HTTP ' + response.status));
-      resultEl.className = 'mcp-result err';
-      resultEl.textContent = '调用失败：' + message;
-      statusEl.textContent = elapsed + ' ms · 失败';
-      return;
-    }
-    const payload = extractMcpPayload(data.result);
-    resultEl.className = 'mcp-result';
-    resultEl.textContent = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-    statusEl.textContent = elapsed + ' ms · ' + serverName + ' / ' + toolName;
-  } catch (error) {
-    resultEl.className = 'mcp-result err';
-    resultEl.textContent = '调用异常：' + error.message;
-    statusEl.textContent = '失败';
-  } finally {
-    button.disabled = false;
-  }
-}
-
-// 中文备注：提交外部 MCP 服务器配置到后端并刷新服务器连接列表。
-async function addExternalMcpServer() {
-  const status = document.getElementById('mcp-ext-status');
-  const name = document.getElementById('mcp-ext-name').value.trim();
-  const url = document.getElementById('mcp-ext-url').value.trim();
-  if (!name || !url) { status.textContent = '请填写服务器名称与 URL。'; return; }
-  status.textContent = '正在注册并连接…';
-  try {
-    const response = await fetch('/api/mcp/servers', {method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name: name, url: url, transport: 'http', protocol: 'auto'})});
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || '连接失败');
-    status.textContent = '状态：' + data.status + ' · 可用工具 ' + (data.tools || []).length + ' 个 · 配置：' + data.config_path;
-    await loadMcpServers(true);
-    document.getElementById('mcp-server-select').value = data.name;
-    onMcpServerChange();
-  } catch (error) { status.textContent = String(error.message || error); }
-}
-// 中文备注：调用后端 /api/mcp/agent 执行自然语言驱动的 MCP 智能体对话。
-async function runMcpAgent() {
-  const question = document.getElementById('mcp-agent-question').value.trim();
-  const statusEl = document.getElementById('mcp-agent-status');
-  const resultEl = document.getElementById('mcp-result');
-  const button = document.getElementById('mcp-agent-btn');
-  if (!question) {
-    statusEl.textContent = '请输入自然语言指令';
-    return;
-  }
-  button.disabled = true;
-  statusEl.textContent = '模型正在选择工具…';
-  resultEl.className = 'mcp-result';
-  resultEl.textContent = 'Agent 正在规划 MCP 工具调用…';
-  const started = performance.now();
-  try {
-    const response = await fetch('/api/mcp/agent', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: question, project_id: state.currentProject || '' })
-    });
-    const data = await response.json();
-    const elapsed = Math.round(performance.now() - started);
-    if (!response.ok) {
-      resultEl.className = 'mcp-result err';
-      resultEl.textContent = 'Agent 调用失败：' + (data.detail || ('HTTP ' + response.status));
-      statusEl.textContent = elapsed + ' ms · 失败';
-      return;
-    }
-    const plan = data.plan || {};
-    const axis = data.source === 'llm' ? 'LLM 规划' : '规则回退';
-    const header = [
-      'Agent 规划（' + axis + '）：' + (plan.server || '?') + ' / ' + (plan.tool || '?'),
-      plan.reason ? '理由：' + plan.reason : '',
-      '─'.repeat(34)
-    ].filter(Boolean).join(String.fromCharCode(10));
-    const payload = extractMcpPayload(data.result);
-    const body = typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2);
-    resultEl.className = data.success ? 'mcp-result' : 'mcp-result err';
-    resultEl.textContent = header + String.fromCharCode(10) + (data.success ? body : ('调用失败：' + (data.error || body)));
-    statusEl.textContent = elapsed + ' ms · ' + axis + ' · ' + (data.success ? '成功' : '失败');
-    if (plan.server && mcpState.servers[plan.server]) {
-      document.getElementById('mcp-server-select').value = plan.server;
-      onMcpServerChange();
-      if (plan.tool) {
-        document.getElementById('mcp-tool-select').value = plan.tool;
-        onMcpToolChange();
-        document.getElementById('mcp-args').value = JSON.stringify(plan.arguments || {}, null, 2);
-      }
-    }
-    if (data.llm_errors && data.llm_errors.length) {
-      statusEl.textContent += ' · 模型回退';
-    }
-  } catch (error) {
-    resultEl.className = 'mcp-result err';
-    resultEl.textContent = 'Agent 调用异常：' + error.message;
-    statusEl.textContent = '失败';
-  } finally {
-    button.disabled = false;
-  }
-}
-
 // 中文备注：根据当前界面语言返回对应的中文或英文配置提示文案。
 function cfgText(zh, en) {
   var i18n = window.__epitoperankI18n;
@@ -5403,7 +5648,7 @@ async function loadModelConfig(force) {
     console.error('loadModelConfig', error);
   }
 }
-
+// 中文维护说明：渲染 renderEsm2Status；输入参数：info；交互行为见下方实现。
 function renderEsm2Status(info) {
   const ok = !!(info && info.available);
   const pill = document.getElementById('neo-esm2-pill');
@@ -5429,7 +5674,7 @@ function renderEsm2Status(info) {
     urlInput.value = info.url;
   }
 }
-
+// 中文维护说明：加载 loadEsm2Config；输入参数：force；交互行为见下方实现。
 async function loadEsm2Config(force) {
   const msg = document.getElementById('esm2-cfg-msg');
   if (force && msg) { msg.className = 'cfg-msg'; msg.textContent = '正在探测连通性…'; }
@@ -5445,7 +5690,6 @@ async function loadEsm2Config(force) {
     if (force && msg) { msg.className = 'cfg-msg err'; msg.textContent = '检测失败：' + err.message; }
   }
 }
-
 async function saveEsm2Config() {
   const url = (document.getElementById('esm2-cfg-url')?.value || '').trim();
   const key = (document.getElementById('esm2-cfg-key')?.value || '').trim();
@@ -5529,7 +5773,13 @@ document.addEventListener('epitoperank:language', function () {
   loadModelConfig(true);
 });
 
-document.addEventListener('DOMContentLoaded', () => { loadDashboard(); loadModelConfig(); setInterval(() => { if (state.currentPage === 'pipeline' && state.currentProject) { loadPipeline(); } }, 5000); });
+document.addEventListener('DOMContentLoaded', () => {
+  loadDashboard();
+  // 模型配置与首屏无关，空闲时再取：避免和仪表盘请求抢带宽，首屏更快可交互。
+  const idle = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 1500 }) : (fn) => setTimeout(fn, 300);
+  idle(() => { loadModelConfig(); });
+  setInterval(() => { if (state.currentPage === 'pipeline' && state.currentProject) { loadPipeline(); } }, 5000);
+});
 </script>
 <script>
 // 统一的应用内提示层：toast（轻量、自动消失）与 dialog（需要用户确认）。
@@ -5801,7 +6051,7 @@ document.addEventListener('DOMContentLoaded', () => { loadDashboard(); loadModel
   var traditionalConverter = null;
   var converterLoad = null;
   var converterFailed = false;
-
+  // 中文维护说明：确保 ensureTraditionalConverter；输入参数：无；交互行为见下方实现。
   function ensureTraditionalConverter() {
     if (converterLoad || converterFailed) return converterLoad;
     // 资源拿不到时不能静默：用户点了繁體却看到简体，必须说明原因。
@@ -6338,6 +6588,15 @@ document.addEventListener('DOMContentLoaded', () => { loadDashboard(); loadModel
     "FDR 覆盖": "FDR coverage",
     "FPKM、TPM 和 read_count 是表达量，不是剪接事件 PSI；请上传 SE/MXE/A3SS/A5SS/RI 事件表。": "FPKM, TPM, and read_count are expression levels, not splicing PSI; please upload SE/MXE/A3SS/A5SS/RI event tables.",
     "GENCODE 或 ENSEMBL": "GENCODE or ENSEMBL",
+    "界面配色": "Colour scheme",
+    "统一使用克制的单色系（深青），适合向投资人演示，也适合临床长时间阅读": "One restrained single-hue palette (deep teal), suited to investor review and long clinical reading sessions",
+    "明亮淡色系": "Bright pastel",
+    "正常 HLA 配体组（可选，与 GTEx 双重过滤）": "Normal HLA ligandome (optional, double filter with GTEx)",
+    "不进行配体组过滤": "No ligandome filtering",
+    "呈递层证据：质谱实测的正常组织 HLA 配体，与 GTEx 表达层互补。": "Presentation-layer evidence: MS-detected HLA ligands from normal tissues, complementary to GTEx expression.",
+    "已启用正常配体组过滤：": "Normal ligandome filtering enabled: ",
+    "上传正常参考蛋白组后，自动标记是否命中自身蛋白。": "After upload, candidates are annotated for hits in the normal proteome.",
+    "已启用正常蛋白组去重：": "Self-proteome filtering enabled: ",
     "GTEx 基因组版本": "GTEx genome build",
     "GTEx 蛋白 FASTA 文件名": "GTEx protein FASTA file name",
     "GTEx 连接点表文件名": "GTEx junction table file name",
@@ -7014,10 +7273,8 @@ function syncMotionPreference() {
 // 中文备注：切换界面过渡动效开关并持久化到 localStorage。
 function toggleMotion() { localStorage.setItem('epitoperank.motion', motionIsEnabled() ? 'off' : 'on'); syncMotionPreference(); }
 
-// 中文备注：主题管理（浅色/深色/跟随系统），并同步原生桌面窗口标题栏颜色。
-const colorSchemeQuery = window.matchMedia('(prefers-color-scheme: dark)');
-function getThemePref() { return localStorage.getItem('epitoperank.theme') || 'light'; }
-function resolveTheme(pref) { return pref === 'dark' || (pref === 'system' && colorSchemeQuery.matches) ? 'dark' : 'light'; }
+// 中文备注：主题固定为浅色单色系（深青），不再提供深色切换；
+// 这里只把原生桌面窗口的标题栏同步成浅色，避免窗体与页面割裂。
 function syncDesktopTheme(effective) {
   try {
     if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_theme === 'function') {
@@ -7025,30 +7282,14 @@ function syncDesktopTheme(effective) {
     }
   } catch (e) {}
 }
-function applyTheme(pref) {
-  const effective = resolveTheme(pref);
-  document.documentElement.dataset.theme = effective;
-  document.querySelectorAll('#theme-seg button[data-theme-pref]').forEach(btn => {
-    const active = btn.dataset.themePref === pref;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-pressed', String(active));
-  });
-  const toggleBtn = document.getElementById('theme-toggle-btn');
-  if (toggleBtn) {
-    toggleBtn.title = effective === 'dark' ? '切换为浅色实验室主题' : '切换为深色科研主题';
-  }
-  syncDesktopTheme(effective);
+// 中文维护说明：应用 applyTheme；输入参数：无；交互行为见下方实现。
+function applyTheme() {
+  document.documentElement.dataset.theme = 'light';
+  localStorage.removeItem('epitoperank.theme');
+  syncDesktopTheme('light');
 }
-function setTheme(pref) {
-  localStorage.setItem('epitoperank.theme', pref);
-  applyTheme(pref);
-}
-function cycleTheme() {
-  const current = resolveTheme(getThemePref());
-  setTheme(current === 'dark' ? 'light' : 'dark');
-}
-colorSchemeQuery.addEventListener('change', () => { if (getThemePref() === 'system') applyTheme('system'); });
-window.addEventListener('pywebviewready', () => syncDesktopTheme(resolveTheme(getThemePref())));
+applyTheme();
+window.addEventListener('pywebviewready', () => applyTheme());
 
 // 中文备注：侧边栏展开/紧凑图标模式切换并持久化。
 function syncSidebarCompactUI() {
@@ -7058,6 +7299,7 @@ function syncSidebarCompactUI() {
   setTimeout(syncFluidMarker, 60);
   setTimeout(syncFluidMarker, 340);
 }
+// 中文维护说明：切换 toggleSidebarCompact；输入参数：force；交互行为见下方实现。
 function toggleSidebarCompact(force) {
   const next = typeof force === 'boolean' ? force : !document.documentElement.classList.contains('sidebar-compact');
   document.documentElement.classList.toggle('sidebar-compact', next);
@@ -7077,7 +7319,6 @@ function syncFluidMarker() {
   marker.style.height = active.offsetHeight + 'px';
 }
 // 中文备注：工作区页面瞬时切换（避免大表格重排动画掉帧）。
-function animateWorkspace(_previous, _current) {}
 let quickReturnFocus = null;
 // 中文备注：打开 Ctrl+K 快捷命令/页面切换面板并聚焦搜索框。
 function openQuickSwitch() {
@@ -7136,7 +7377,7 @@ document.addEventListener('keydown', event => {
 reducedMotionQuery.addEventListener('change', syncMotionPreference);
 window.addEventListener('resize', () => { document.querySelector('main').inert = window.innerWidth <= 768 && document.body.classList.contains('navigation-open'); syncFluidMarker(); document.getElementById('app-navigation').inert = window.innerWidth <= 768 && !document.body.classList.contains('navigation-open'); });
 new ResizeObserver(syncFluidMarker).observe(document.getElementById('app-navigation'));
-applyTheme(getThemePref());
+applyTheme();
 syncSidebarCompactUI();
 syncMotionPreference(); syncFluidMarker();
 document.getElementById('app-navigation').inert = window.innerWidth <= 768;

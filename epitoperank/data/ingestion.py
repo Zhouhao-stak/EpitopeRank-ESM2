@@ -34,6 +34,7 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
 import time
 from itertools import islice
@@ -45,6 +46,7 @@ from typing import Any, Iterable, Iterator, Mapping, Sequence
 
 from epitoperank.data.loader import Dataset, load_dataset
 from epitoperank.data.validator import validate_dataset
+from epitoperank.peptide.compliance import ERR_OFFLINE_BLOCKED, is_local_url, is_offline_mode
 from epitoperank.splicing.schema import (
     AS_EVENT_TYPES,
     CORE_EVENT_FIELDS,
@@ -932,21 +934,116 @@ Transcript counts/CPM/TPM are not event PSI. Never map abundance columns to per-
 invent event types, p-values, FDR, biological groups, or genomic coordinates."""
 
 
-def _mapping_prompt(profiles: Sequence[FileProfile], heuristic: Mapping[str, Any]) -> str:
-    """构造发送给模型的映射提示词：最多 8 个文件的表头与样例行、标准字段说明、启发式猜测及 JSON 输出格式。"""
+def _is_local_llm(enhancer: Any = None, settings: Any = None) -> bool:
+    """判断当前 LLM 端点是否为本机私有部署（127.0.0.1 / localhost / ::1）。"""
+    for candidate in (
+        getattr(enhancer, "base_url", ""),
+        getattr(getattr(getattr(enhancer, "settings", None), "llm", None), "base_url", ""),
+        getattr(getattr(settings, "llm", None), "base_url", ""),
+        os.getenv("MODEL_API_BASE_URL", ""),
+    ):
+        text = str(candidate or "").strip()
+        if text:
+            return is_local_url(text)
+    return False
+
+
+def _redact_cell(value: Any) -> str:
+    """将样例行原始单元格替换为不含隐私信息的类型占位符（不外发原始临床值）。"""
+    text = str(value or "").strip()
+    if not text or text.upper() in {"NA", "NAN", "NONE", "NULL", "-"}:
+        return "<EMPTY>"
+    if re.fullmatch(r"[+-]?\d+", text):
+        return "<INT>"
+    if re.fullmatch(r"[+-]?(?:\d+\.\d*|\.\d+)(?:[eE][+-]?\d+)?%?", text):
+        return "<FLOAT>"
+    if re.fullmatch(r"(?:chr)?(?:[1-9]|1\d|2[0-2]|X|Y|M|MT):[\d,]+-[\d,]+(?:[:/][+-])?", text, re.I):
+        return "<COORD>"
+    if text in {"+", "-"}:
+        return "<STRAND>"
+    if text.upper() in set(AS_EVENT_TYPES):
+        return text.upper()
+    return "<TEXT>"
+
+
+def _anonymize_sample_ids(sample_ids: Sequence[str]) -> tuple[dict[str, str], dict[str, str]]:
+    """为样本 ID 生成确定性的本地脱敏占位符（SAMPLE_001, SAMPLE_002, ...）。"""
+    real_to_anon: dict[str, str] = {}
+    anon_to_real: dict[str, str] = {}
+    for idx, sid in enumerate(sample_ids, start=1):
+        text = str(sid or "").strip()
+        if not text or text in real_to_anon:
+            continue
+        placeholder = f"SAMPLE_{idx:03d}"
+        real_to_anon[text] = placeholder
+        anon_to_real[placeholder] = text
+    return real_to_anon, anon_to_real
+
+
+def _build_sanitized_mapping_prompt(
+    profiles: Sequence[FileProfile],
+    heuristic: Mapping[str, Any],
+    *,
+    include_raw_samples: bool = False,
+) -> tuple[str, dict[str, str], dict[str, str]]:
+    """构造发送给模型的脱敏映射提示词，并返回本地可逆映射表。"""
+    sample_columns = dict(heuristic.get("sample_columns") or {})
+    sample_groups = dict(heuristic.get("sample_groups") or {})
+    observed_sample_ids: list[str] = []
+    for sid in list(sample_columns.values()) + list(sample_groups.keys()):
+        if sid and str(sid) not in observed_sample_ids:
+            observed_sample_ids.append(str(sid))
+    for profile in profiles:
+        for hdr in profile.headers:
+            if hdr.lower().startswith("psi_") and hdr not in sample_columns:
+                suffix = hdr[4:].strip()
+                if suffix and suffix not in observed_sample_ids:
+                    observed_sample_ids.append(suffix)
+    real_to_anon_sample, anon_to_real_sample = _anonymize_sample_ids(observed_sample_ids)
+    header_real_to_anon: dict[str, str] = {}
+    header_anon_to_real: dict[str, str] = {}
+
+    if not include_raw_samples:
+        for profile in profiles:
+            for hdr in profile.headers:
+                if hdr in header_real_to_anon:
+                    continue
+                if hdr in sample_columns:
+                    sid = str(sample_columns[hdr])
+                    anon_sid = real_to_anon_sample.get(sid, sid)
+                    anon_hdr = f"PSI_{anon_sid}"
+                elif hdr.lower().startswith("psi_"):
+                    suffix = hdr[4:].strip()
+                    anon_sid = real_to_anon_sample.get(suffix)
+                    anon_hdr = f"PSI_{anon_sid}" if anon_sid else hdr
+                else:
+                    anon_hdr = hdr
+                if anon_hdr != hdr:
+                    header_real_to_anon[hdr] = anon_hdr
+                    header_anon_to_real[anon_hdr] = hdr
+
     files: list[dict[str, Any]] = []
     for profile in profiles:
         if not profile.supported or not profile.headers:
             continue
+        raw_headers = [profile.headers[index] for index in range(min(len(profile.headers), 120))]
+        sent_headers = [header_real_to_anon.get(h, h) for h in raw_headers]
+        if include_raw_samples:
+            sent_rows = [
+                [_truncate(cell) for cell in row[:120]]
+                for row in profile.sample_rows[:SAMPLE_ROWS]
+            ]
+        else:
+            sent_rows = [
+                [_redact_cell(cell) for cell in row[:120]]
+                for row in profile.sample_rows[:SAMPLE_ROWS]
+            ]
         files.append(
             {
                 "name": profile.name,
                 "row_count": profile.row_count,
-                "headers": [profile.headers[index] for index in range(min(len(profile.headers), 120))],
-                "sample_rows": [
-                    [_truncate(cell) for cell in row[:120]]
-                    for row in profile.sample_rows[:SAMPLE_ROWS]
-                ],
+                "headers": sent_headers,
+                "sample_rows": sent_rows,
             }
         )
         if len(files) >= 8:
@@ -971,6 +1068,26 @@ def _mapping_prompt(profiles: Sequence[FileProfile], heuristic: Mapping[str, Any
     }
     for key, description in descriptions.items():
         schema[key] = description
+    sanitized_sample_columns = (
+        sample_columns
+        if include_raw_samples
+        else {
+            header_real_to_anon.get(col, col): real_to_anon_sample.get(str(sid), str(sid))
+            for col, sid in sample_columns.items()
+        }
+    )
+    sanitized_sample_groups = (
+        sample_groups
+        if include_raw_samples
+        else {
+            real_to_anon_sample.get(str(sid), str(sid)): grp
+            for sid, grp in sample_groups.items()
+        }
+    )
+    sanitized_columns = {
+        field: header_real_to_anon.get(str(col), str(col))
+        for field, col in (heuristic.get("columns") or {}).items()
+    }
     payload = {
         "task": "map an alternative-splicing table to the EpitopeRank standard schema",
         "standard_schema": schema,
@@ -980,9 +1097,9 @@ def _mapping_prompt(profiles: Sequence[FileProfile], heuristic: Mapping[str, Any
         "heuristic_guess": {
             "event_file": heuristic.get("event_file"),
             "metadata_file": heuristic.get("metadata_file"),
-            "columns": heuristic.get("columns", {}),
-            "sample_columns": heuristic.get("sample_columns", {}),
-            "sample_groups": heuristic.get("sample_groups", {}),
+            "columns": sanitized_columns,
+            "sample_columns": sanitized_sample_columns,
+            "sample_groups": sanitized_sample_groups,
             "event_type_map": heuristic.get("event_type_map", {}),
         },
         "rules": [
@@ -1011,7 +1128,46 @@ def _mapping_prompt(profiles: Sequence[FileProfile], heuristic: Mapping[str, Any
             "notes": ["..."],
         },
     }
-    return json.dumps(payload, ensure_ascii=False, indent=2)
+    return json.dumps(payload, ensure_ascii=False, indent=2), header_anon_to_real, anon_to_real_sample
+
+
+def _deanonymize_proposal(
+    proposal: Any,
+    header_anon_to_real: Mapping[str, str],
+    sample_anon_to_real: Mapping[str, str],
+) -> Any:
+    """将大模型返回中的脱敏占位符（SAMPLE_001 / PSI_SAMPLE_001）在本地还原为原始标识。"""
+    if not isinstance(proposal, Mapping):
+        return proposal
+    restored = dict(proposal)
+    if isinstance(proposal.get("columns"), Mapping):
+        restored["columns"] = {
+            k: header_anon_to_real.get(str(v), v) for k, v in proposal["columns"].items()
+        }
+    if isinstance(proposal.get("sample_columns"), Mapping):
+        restored["sample_columns"] = {
+            header_anon_to_real.get(str(k), k): sample_anon_to_real.get(str(v), v)
+            for k, v in proposal["sample_columns"].items()
+        }
+    if isinstance(proposal.get("sample_groups"), Mapping):
+        restored["sample_groups"] = {
+            sample_anon_to_real.get(str(k), k): v
+            for k, v in proposal["sample_groups"].items()
+        }
+    return restored
+
+
+def _mapping_prompt(
+    profiles: Sequence[FileProfile],
+    heuristic: Mapping[str, Any],
+    *,
+    include_raw_samples: bool = False,
+) -> str:
+    """构造发送给模型的脱敏映射提示词（非本机模型默认不发送原始样例值与真实样本 ID）。"""
+    prompt, _, _ = _build_sanitized_mapping_prompt(
+        profiles, heuristic, include_raw_samples=include_raw_samples
+    )
+    return prompt
 
 
 # 中文备注：数据接入：辅助处理sanitize映射（参数：raw、profiles、heuristic、metadata_profile）
@@ -1922,16 +2078,42 @@ def preview_ingestion(
                         from epitoperank.config import load_settings
                         settings = load_settings()
                     enhancer = LLMEnhancer(settings, features=("ingest",))
-                if getattr(enhancer, "has", lambda _feature: False)("ingest"):
+                local_llm = _is_local_llm(enhancer, settings)
+                if is_offline_mode() and not local_llm:
+                    native.setdefault("llm", {"attempted": True, "used": False, "errors": []})
+                    native["llm"]["errors"] = [{"feature": "ingest", "error": ERR_OFFLINE_BLOCKED}]
+                elif getattr(enhancer, "has", lambda _feature: False)("ingest"):
+                    real_to_anon, anon_to_real = _anonymize_sample_ids(sample_ids)
+                    sent_ids = (
+                        list(sample_ids)
+                        if local_llm
+                        else [real_to_anon[sid] for sid in sample_ids]
+                    )
+                    sent_known = (
+                        dict(native["mapping"]["sample_groups"])
+                        if local_llm
+                        else {
+                            real_to_anon.get(k, k): v
+                            for k, v in native["mapping"]["sample_groups"].items()
+                        }
+                    )
                     proposal = enhancer.json(
                         system=_INGEST_SYSTEM,
-                        user=json.dumps({"task": "Suggest biological group for each sample ID; leave uncertain groups empty. Return sample_groups only.", "sample_ids": sample_ids, "known_groups": native["mapping"]["sample_groups"]}, ensure_ascii=False),
+                        user=json.dumps(
+                            {
+                                "task": "Suggest biological group for each sample ID; leave uncertain groups empty. Return sample_groups only.",
+                                "sample_ids": sent_ids,
+                                "known_groups": sent_known,
+                            },
+                            ensure_ascii=False,
+                        ),
                         feature="ingest", max_tokens=1200, temperature=0.0, timeout=60,
                     )
                     if isinstance(proposal, Mapping) and isinstance(proposal.get("sample_groups"), Mapping):
-                        for sample_id, label in proposal["sample_groups"].items():
-                            if sample_id in sample_ids and str(label or "").strip():
-                                native["mapping"]["sample_groups"][sample_id] = str(label).strip()[:80]
+                        for sample_key, label in proposal["sample_groups"].items():
+                            real_id = anon_to_real.get(str(sample_key), str(sample_key))
+                            if real_id in sample_ids and str(label or "").strip():
+                                native["mapping"]["sample_groups"][real_id] = str(label).strip()[:80]
                         native["mapping_source"] = "llm+heuristic"
                         native["group_suggestion_source"] = "llm"
             except Exception:  # noqa: BLE001 - group review remains available
@@ -2030,12 +2212,20 @@ def preview_ingestion(
                     from epitoperank.config import load_settings
                     settings = load_settings()
                 enhancer = LLMEnhancer(settings, features=("ingest",))
-            if getattr(enhancer, "has", lambda _feature: False)("ingest"):
+            local_llm = _is_local_llm(enhancer, settings)
+            if is_offline_mode() and not local_llm:
+                llm_errors = [{"feature": "ingest", "error": ERR_OFFLINE_BLOCKED}]
+                step("llm", "warn", f"离线模式已阻断外部 LLM（{ERR_OFFLINE_BLOCKED}）。", f"Offline mode blocked external LLM ({ERR_OFFLINE_BLOCKED}).")
+            elif getattr(enhancer, "has", lambda _feature: False)("ingest"):
+                prompt_text, hdr_map, smp_map = _build_sanitized_mapping_prompt(
+                    supported, {}, include_raw_samples=local_llm
+                )
                 proposal = enhancer.json(
                     system=_INGEST_SYSTEM,
-                    user=_mapping_prompt(supported, {}),
+                    user=prompt_text,
                     feature="ingest", max_tokens=1600, temperature=0.0, timeout=60,
                 )
+                proposal = _deanonymize_proposal(proposal, hdr_map, smp_map)
                 mapping, llm_notes, accepted = _sanitize_mapping(
                     proposal, supported, {}, metadata_profile
                 )
@@ -2080,21 +2270,34 @@ def preview_ingestion(
                     settings = load_settings()
                 enhancer = LLMEnhancer(settings, features=("ingest",))
                 enhancer.max_retries = min(getattr(enhancer, "max_retries", 2), 2)
-            if getattr(enhancer, "has", lambda _feature: False)("ingest"):
+            local_llm = _is_local_llm(enhancer, settings)
+            if is_offline_mode() and not local_llm:
+                llm_errors = [{"feature": "ingest", "error": ERR_OFFLINE_BLOCKED}]
+                step(
+                    "llm",
+                    "warn",
+                    f"离线模式已阻断外部 LLM（{ERR_OFFLINE_BLOCKED}），保留确定性映射。",
+                    f"Offline mode blocked external LLM ({ERR_OFFLINE_BLOCKED}); keeping deterministic mapping.",
+                )
+            elif getattr(enhancer, "has", lambda _feature: False)("ingest"):
                 step(
                     "llm",
                     "running",
-                    "模型正在阅读列名与样例行，提出字段映射建议…",
-                    "The model is reading headers and sample rows to propose a mapping…",
+                    "模型正在阅读脱敏后的列名与结构摘要，提出字段映射建议…",
+                    "The model is reading sanitized headers and schema hints to propose a mapping…",
+                )
+                prompt_text, hdr_map, smp_map = _build_sanitized_mapping_prompt(
+                    supported, heuristic, include_raw_samples=local_llm
                 )
                 proposal = enhancer.json(
                     system=_INGEST_SYSTEM,
-                    user=_mapping_prompt(supported, heuristic),
+                    user=prompt_text,
                     feature="ingest",
                     max_tokens=1600,
                     temperature=0.0,
                     timeout=60,
                 )
+                proposal = _deanonymize_proposal(proposal, hdr_map, smp_map)
                 if proposal is not None:
                     mapping, llm_notes, accepted = _sanitize_mapping(
                         proposal, supported, heuristic, metadata_profile
@@ -2128,10 +2331,11 @@ def preview_ingestion(
                     "未配置模型，使用确定性同义词映射。",
                     "No model configured; using the deterministic synonym mapping.",
                 )
-            llm_errors = [
-                {"feature": str(item.get("feature") or ""), "error": _scrub(str(item.get("error") or ""))}
-                for item in (getattr(enhancer, "errors", None) or [])[-3:]
-            ]
+            if not llm_errors:
+                llm_errors = [
+                    {"feature": str(item.get("feature") or ""), "error": _scrub(str(item.get("error") or ""))}
+                    for item in (getattr(enhancer, "errors", None) or [])[-3:]
+                ]
         except Exception as error:  # noqa: BLE001 - mapping must never block
             llm_errors = [{"feature": "ingest", "error": _scrub(str(error))}]
             step(
