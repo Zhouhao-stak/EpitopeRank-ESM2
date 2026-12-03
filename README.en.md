@@ -6,6 +6,34 @@
 
 [简体中文](README.md) · [繁體中文](README.zh-TW.md) · **English**
 
+**In one sentence**: feed in alternative-splicing events and sample peptide tables, get ranked neoantigen candidates with immunogenicity scores and A/B/C/D tiers, plus a publication-quality interactive HTML report.
+
+**What it does for you**
+
+- Rebuilds ORFs from rMATS output, generates splice-junction peptides, and de-duplicates against the human normal proteome
+- Combines ESM-2-650M LoRA with BigMHC-IM to predict **T-cell activation**, not just pMHC binding
+- Macro AUROC `0.7355` across 10 peer-reviewed cohorts (N=2,136); zero-leakage Top-50 precision `50%–52%`
+- Validated on 20 further studies (N=3,260), sample-weighted AUROC `0.7257`
+- Ships a Web UI, desktop client, and HTML/PDF reports with per-residue TCR contact heatmaps
+
+**See the results first, no install needed**
+
+- [Interactive benchmark report (live demo)](https://zhouhao-stak.github.io/EpitopeRank-ESM2/)
+- [Model weights on Hugging Face](https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4)
+
+**Run it in 5 minutes**
+
+```bash
+python -m venv venv && venv\Scripts\activate
+pip install -r requirements.txt
+python serve_ui.py --port 8800
+# open http://127.0.0.1:8800/
+```
+
+Full setup and API details: [8. Quick start & configuration](#8-quick-start--configuration).
+
+---
+
 **AI-Driven Alternative Splicing & Neoantigen Immunogenicity Platform Powered by ESM-2-650M LoRA + BigMHC-IM Dual-Engine Fusion**
 
 [![Tests](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml/badge.svg)](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml)

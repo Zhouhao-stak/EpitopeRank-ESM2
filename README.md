@@ -6,6 +6,34 @@
 
 **简体中文** · [繁體中文](README.zh-TW.md) · [English](README.en.md)
 
+**一句话**：给一份可变剪接事件表和样本肽段表，它会输出带免疫原性打分与 A/B/C/D 分级的候选新抗原，并直接生成论文级的交互式 HTML 报告。
+
+**它能替你做什么**
+
+- 从 rMATS 结果自动重建 ORF、生成剪接连接肽，并与人类正常蛋白组去重
+- 用 ESM-2-650M LoRA + BigMHC-IM 双引擎判断「能结合 MHC」之外**能不能真正激活 T 细胞**
+- 在 10 篇真实顶刊队列（N=2,136）上宏平均 AUROC `0.7355`，严格零泄露 Top-50 阳性命中率 `50%–52%`
+- 另有 20 篇文献（N=3,260）盲测，样本加权 AUROC `0.7257`
+- 产出 Web UI / 桌面客户端 / HTML 与 PDF 报告，含逐残基 TCR 接触热点
+
+**先看结果，不用安装**
+
+- [交互式基准报告（在线 Demo）](https://zhouhao-stak.github.io/EpitopeRank-ESM2/) — 顶刊对比、零泄露审计、20 篇文献盲测
+- [Hugging Face 模型权重](https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4) — 5 折 LoRA 权重，244 MB
+
+**5 分钟跑起来**
+
+```bash
+python -m venv venv && venv\Scripts\activate
+pip install -r requirements.txt
+python serve_ui.py --port 8800
+# 打开 http://127.0.0.1:8800/
+```
+
+完整配置与接口说明见 [八、快速开始与接入配置](#八快速开始与接入配置)。
+
+---
+
 **基于 ESM-2-650M LoRA 与 BigMHC-IM 双引擎异构融合的可变剪接新抗原免疫原性预测平台**
 
 [![Tests](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml/badge.svg)](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml)
