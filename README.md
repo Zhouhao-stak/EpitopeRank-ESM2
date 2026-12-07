@@ -10,7 +10,7 @@
 
 **What it does for you**
 
-- Rebuilds ORFs from rMATS output, generates splice-junction peptides, and de-duplicates against the human normal proteome
+- Rebuilds ORFs from rMATS and multi-source splicing outputs (SUPPA2, LeafCutter, MAJIQ, Whippet, SplAdder, IRFinder), generates splice-junction peptides, and de-duplicates against the human normal proteome
 - Combines ESM-2-650M LoRA with BigMHC-IM to predict **T-cell activation**, not just pMHC binding
 - Macro AUROC `0.7355` across 10 peer-reviewed cohorts (N=2,136); zero-leakage Top-50 precision `50%–52%`
 - Validated on 20 further studies (N=3,260), sample-weighted AUROC `0.7257`
@@ -19,6 +19,7 @@
 **See the results first, no install needed**
 
 - [Interactive benchmark report (live demo)](https://zhouhao-stak.github.io/EpitopeRank-ESM2/)
+- [Latest Windows Desktop EXE (v2.2.0 Release)](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/releases/latest) — standalone Windows executable, no Python install required
 - [Model weights on Hugging Face](https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4)
 
 **Run it in 5 minutes**
@@ -37,6 +38,7 @@ Full setup and API details: [8. Quick start & configuration](#8-quick-start--con
 **AI-Driven Alternative Splicing & Neoantigen Immunogenicity Platform Powered by ESM-2-650M LoRA + BigMHC-IM Dual-Engine Fusion**
 
 [![Tests](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml/badge.svg)](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/Zhouhao-stak/EpitopeRank-ESM2?color=0f766e&label=Release)](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/releases/latest)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Base Model: ESM-2-650M](https://img.shields.io/badge/ESM--2--650M-PEFT%20LoRA%205--Fold-green.svg)](https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4)
 [![Dual Engine: ESM-2 + BigMHC-IM](https://img.shields.io/badge/Dual--Engine-ESM2%20%2B%20BigMHC--IM-orange.svg)](#5-sota-benchmarking-across-10-peer-reviewed-studies--zero-leakage-audit)

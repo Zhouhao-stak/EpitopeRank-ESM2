@@ -10,7 +10,7 @@
 
 **它能替你做什么**
 
-- 从 rMATS 结果自动重建 ORF、生成剪接连接肽，并与人类正常蛋白组去重
+- 从 rMATS 及多来源剪接结果（SUPPA2、LeafCutter、MAJIQ、Whippet、SplAdder、IRFinder 等）自动重建 ORF、生成剪接连接肽，并与人类正常蛋白组去重
 - 用 ESM-2-650M LoRA + BigMHC-IM 双引擎判断「能结合 MHC」之外**能不能真正激活 T 细胞**
 - 在 10 篇真实顶刊队列（N=2,136）上宏平均 AUROC `0.7355`，严格零泄露 Top-50 阳性命中率 `50%–52%`
 - 另有 20 篇文献（N=3,260）盲测，样本加权 AUROC `0.7257`
@@ -19,6 +19,7 @@
 **先看结果，不用安装**
 
 - [交互式基准报告（在线 Demo）](https://zhouhao-stak.github.io/EpitopeRank-ESM2/) — 顶刊对比、零泄露审计、20 篇文献盲测
+- [最新版 Windows 桌面客户端 EXE（v2.2.0 Release）](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/releases/latest) — 免安装 Python，下载即用
 - [Hugging Face 模型权重](https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4) — 5 折 LoRA 权重，244 MB
 
 **5 分钟跑起来**
@@ -37,6 +38,7 @@ python serve_ui.py --port 8800
 **基于 ESM-2-650M LoRA 与 BigMHC-IM 双引擎异构融合的可变剪接新抗原免疫原性预测平台**
 
 [![Tests](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml/badge.svg)](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/actions/workflows/test.yml)
+[![Release](https://img.shields.io/github/v/release/Zhouhao-stak/EpitopeRank-ESM2?color=0f766e&label=Release)](https://github.com/Zhouhao-stak/EpitopeRank-ESM2/releases/latest)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Base Model: ESM-2-650M](https://img.shields.io/badge/ESM--2--650M-PEFT%20LoRA%205--Fold-green.svg)](https://huggingface.co/ZhouRitian/epitoperank-esm2-650m-lora-v4)
 [![Dual Engine: ESM-2 + BigMHC-IM](https://img.shields.io/badge/Dual--Engine-ESM2%20%2B%20BigMHC--IM-orange.svg)](#五10-篇真实顶刊-sota-同台对比与严格零泄露审计)
