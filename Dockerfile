@@ -29,6 +29,7 @@ FROM python:3.11-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     EPITOPERANK_RUNTIME_ROOT=/data/runtime \
+    EPITOPERANK_RESULTS_ROOT=/data/results \
     EPITOPERANK_MEMORY_DB=/data/epitoperank.sqlite3 \
     EPITOPERANK_LITERATURE_DB=/data/literature.sqlite3
 
@@ -50,8 +51,8 @@ COPY --from=builder /install /usr/local
 # Copy application code
 COPY . .
 
-# Create data directory and set permissions
-RUN mkdir -p /data && chown -R epitoperank:epitoperank /data /app
+# Create data directory and set permissions (keep /app read-only for runtime user)
+RUN mkdir -p /data && chown -R epitoperank:epitoperank /data
 
 # Expose port (the web UI is rendered by the API at `/`)
 EXPOSE 8800

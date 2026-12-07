@@ -47,6 +47,8 @@ from typing import Any, Iterable, Iterator, Mapping, Sequence
 from epitoperank.data.loader import Dataset, load_dataset
 from epitoperank.data.validator import validate_dataset
 from epitoperank.peptide.compliance import ERR_OFFLINE_BLOCKED, is_local_url, is_offline_mode
+from epitoperank.splicing.parsers import sources
+from epitoperank.splicing.parsers.rmats import RmatsSampleMismatchError
 from epitoperank.splicing.schema import (
     AS_EVENT_TYPES,
     CORE_EVENT_FIELDS,
@@ -68,8 +70,11 @@ VALUE_SCAN_ROWS = 20000
 MAX_COUNT_ROWS = 500000
 #: Values longer than this are truncated before being sent to a model.
 MAX_CELL_CHARS = 64
-SUPPORTED_SUFFIXES = {".csv", ".tsv", ".txt", ".tab", ".xls", ".xlsx", ".xlsm"}
-COMPRESSED_TABLE_SUFFIXES = tuple(f"{suffix}.gz" for suffix in (".csv", ".tsv", ".txt", ".tab", ".xls"))
+SUPPORTED_SUFFIXES = {".csv", ".tsv", ".txt", ".tab", ".xls", ".xlsx", ".xlsm",
+                      ".counts", ".counts_sample"} | sources.EXTERNAL_SUFFIXES
+COMPRESSED_TABLE_SUFFIXES = tuple(f"{suffix}.gz" for suffix in
+                                 {".csv", ".tsv", ".txt", ".tab", ".xls", ".counts", ".counts_sample"}
+                                 | sources.EXTERNAL_SUFFIXES)
 MAX_PROFILE_COUNT_BYTES = 25 * 1024 * 1024
 MAX_PROFILE_FILES = 256
 
@@ -315,6 +320,9 @@ class FileProfile:
     truncated: bool = False
     notes: list[str] = field(default_factory=list)
     error: str = ""
+    source_rows: list[list[str]] = field(default_factory=list)
+    declared_version: str = ""
+    sample_complete: bool = False
 
     @property
     def suffix(self) -> str:
@@ -348,16 +356,16 @@ class FileProfile:
         return values
 
     # 中文备注：数据接入：辅助处理iter行（参数：无）
-    def iter_rows(self) -> Iterator[list[str]]:
+    def iter_rows(self, *, align: bool = True) -> Iterator[list[str]]:
         """Yield data rows after the detected header, aligned to its width."""
         for index, row in enumerate(_raw_table_rows(self.path, self.file_kind, self.encoding, self.delimiter)):
             if index <= self.header_row:
                 continue
             if not any(str(cell).strip() for cell in row):
                 continue
-            if len(row) < self.width:
+            if align and len(row) < self.width:
                 row = list(row) + [""] * (self.width - len(row))
-            elif len(row) > self.width:
+            elif align and len(row) > self.width:
                 row = row[: self.width]
             yield row
 
@@ -434,7 +442,7 @@ def _raw_table_rows(path: Path, kind: str, encoding: str, delimiter: str) -> Ite
     else:
         opener = gzip.open if path.name.lower().endswith(".gz") else Path.open
         with opener(path, "rt", encoding=encoding or "utf-8-sig", newline="") as handle:
-            yield from csv.reader(handle, delimiter=delimiter)
+            yield from csv.reader(handle, delimiter=delimiter, skipinitialspace=delimiter == " ")
 
 
 def _detect_delimiter(text: str, suffix: str) -> str:
@@ -536,6 +544,11 @@ def profile_file(path: Path, *, count_rows: bool = True) -> FileProfile:
         profile.error = "not a file"
         return profile
     lowered_name = path.name.lower()
+    suffix = Path(path.stem).suffix.lower() if path.suffix.lower() == ".gz" else path.suffix.lower()
+    if suffix in {".voila", ".majiq"}:
+        profile.supported = False
+        profile.error = "Binary MAJIQ/VOILA input: export a supported VOILA TSV for review."
+        return profile
     if path.suffix.lower() not in SUPPORTED_SUFFIXES and not lowered_name.endswith(COMPRESSED_TABLE_SUFFIXES):
         profile.supported = False
         profile.notes.append(
@@ -560,8 +573,31 @@ def profile_file(path: Path, *, count_rows: bool = True) -> FileProfile:
         if profile.file_kind == "delimited":
             raw, encoding, text = _head_text(path)
             profile.encoding = encoding
-            profile.delimiter = _detect_delimiter(text, ".tsv" if path.suffix.lower() == ".xls" else path.suffix.lower())
-            rows = list(csv.reader(io.StringIO(text), delimiter=profile.delimiter))
+            if "\x00" in text:
+                raise ValueError("binary content in a delimited text file")
+            lines = text.splitlines()
+            first_data = next((index for index, line in enumerate(lines) if line.strip() and (
+                not line.lstrip().startswith("#") or line.lower().startswith("#gene name\tgene id\tlsv id\t")
+            )), len(lines))
+            comments = "\n".join(lines[:first_data])
+            version = re.search(r'"voila_version"\s*:\s*"([^"\r\n]{1,80})"', comments)
+            if version:
+                profile.declared_version = version[1]
+            body = "\n".join(lines[first_data:])
+            profile.delimiter = _detect_delimiter(body, ".tsv" if suffix in {".xls", ".psi", ".ioe", ".dpsi"} else suffix)
+            if len(lines) > first_data + 1 and sources.INTRON_ID.fullmatch(
+                lines[first_data + 1].split(maxsplit=1)[0] if lines[first_data + 1].strip() else ""
+            ) and "\t" not in lines[first_data + 1]:
+                profile.delimiter = " "
+            table_rows = list(csv.reader(io.StringIO(body), delimiter=profile.delimiter,
+                                         skipinitialspace=profile.delimiter == " "))
+            rows = [[line] for line in lines[:first_data]] + table_rows
+            # Some native layouts omit the header cell above the row IDs.
+            if len(table_rows) > 1 and len(table_rows[0]) + 1 == len(table_rows[1]):
+                first_id = table_rows[1][0]
+                if (sources.SUPPA_ID.fullmatch(first_id) or sources.SUPPA_ISOFORM_ID.fullmatch(first_id)
+                        or sources.INTRON_ID.fullmatch(first_id)):
+                    table_rows[0].insert(0, "")
             if path.suffix.lower() == ".xls":
                 profile.notes.append(".xls filename contains delimited text, not a binary workbook")
         else:
@@ -571,21 +607,31 @@ def profile_file(path: Path, *, count_rows: bool = True) -> FileProfile:
             profile.error = "no rows"
             return profile
         header_row = _detect_header_row(rows)
-        while header_row < len(rows) and not any(str(cell).strip() for cell in rows[header_row]):
+        if profile.file_kind == "delimited":
+            if table_rows and sources.is_headerless_suppa(table_rows[:SAMPLE_ROWS], suffix):
+                # Point one row before the first record so iter_rows also keeps it.
+                header_row = first_data - 1
+                pairs = (len(table_rows[0]) - 1) // 2
+                profile.headers = ["event_id", *(f"comparison_{i}_{metric}"
+                                   for i in range(1, pairs + 1) for metric in ("dPSI", "p-val"))]
+            elif first_data:
+                header_row = first_data + _detect_header_row(rows[first_data:])
+        while not profile.headers and header_row < len(rows) and not any(str(cell).strip() for cell in rows[header_row]):
             header_row += 1
         if header_row >= len(rows):
             profile.supported = False
             profile.error = "no header row detected"
             return profile
         profile.header_row = header_row
-        profile.headers = _unique_headers(rows[header_row])
-        for row in rows[header_row + 1 :]:
-            if not any(str(cell).strip() for cell in row):
-                continue
+        if not profile.headers:
+            profile.headers = _unique_headers(rows[header_row])
+        data_rows = [row for row in rows[header_row + 1:] if any(str(cell).strip() for cell in row)]
+        profile.sample_complete = (profile.file_kind == "delimited"
+                                   and len(raw) < HEAD_BYTES and len(data_rows) <= SAMPLE_ROWS)
+        for row in data_rows[:SAMPLE_ROWS]:
             padded = list(row) + [""] * max(0, profile.width - len(row))
             profile.sample_rows.append([_truncate(cell) for cell in padded[: profile.width]])
-            if len(profile.sample_rows) >= SAMPLE_ROWS:
-                break
+            profile.source_rows.append([str(cell).strip() for cell in row])
         if not profile.sample_rows and profile.width:
             profile.notes.append("no data rows found below the header")
         if count_rows and path.stat().st_size <= MAX_PROFILE_COUNT_BYTES:
@@ -615,7 +661,7 @@ def _count_rows(path: Path, profile: FileProfile) -> tuple[int, bool]:
     return count, False
 
 
-def _profile_directory(directory: Path) -> list[FileProfile]:
+def _profile_directory(directory: Path, *, count_rows: bool = True) -> list[FileProfile]:
     """递归扫描目录下受支持的表格文件（跳过隐藏文件，事件/元数据相关命名优先），逐个画像并返回列表。"""
     profiles: list[FileProfile] = []
     candidates = [path for path in directory.rglob("*")
@@ -630,10 +676,21 @@ def _profile_directory(directory: Path) -> list[FileProfile]:
             continue
         if path.suffix.lower() in {".json", ".png", ".pdf", ".log"}:
             continue
-        profile = profile_file(path)
+        profile = profile_file(path, count_rows=count_rows)
         profile.name = str(path.relative_to(directory)).replace("\\", "/")
         profiles.append(profile)
     return profiles
+
+
+def _complete_profile_counts(profiles: Sequence[FileProfile]) -> None:
+    for profile in profiles:
+        if not profile.supported:
+            continue
+        if profile.path.stat().st_size <= MAX_PROFILE_COUNT_BYTES:
+            profile.row_count, profile.truncated = _count_rows(profile.path, profile)
+        else:
+            profile.truncated = True
+            profile.notes.append("row count skipped for large file; preview uses headers and sample rows")
 
 
 # ---------------------------------------------------------------------------
@@ -1943,11 +2000,15 @@ def _native_preview(directory: Path) -> dict[str, Any] | None:
     """若目录能被严格加载器直接识别，返回原生格式预览（数据集概要、校验结果、各样本分组建议）；识别失败返回 None。"""
     try:
         dataset = load_dataset(directory)
+    except RmatsSampleMismatchError:
+        raise
     except Exception:  # noqa: BLE001 - native detection must never break preview
         return None
     validation = validate_dataset(dataset)
     sample_ids = sorted({sample_id for event in dataset.events for sample_id in event.psi_by_sample})
     known = {sample.sample_id: sample.group for sample in dataset.samples}
+    if dataset.source_format == "rMATS" and known:
+        sample_ids = sorted(known)
     proposed = {sample_id: known.get(sample_id) or _infer_group(sample_id) or "" for sample_id in sample_ids}
     source = "metadata" if known else "sample_names"
     if sample_ids and not all(proposed.values()):
@@ -1984,6 +2045,10 @@ def _native_preview(directory: Path) -> dict[str, Any] | None:
             "delta_coverage": round(
                 sum(1 for event in dataset.events if event.delta_psi is not None) / max(len(dataset.events), 1), 3
             ),
+            "has_differential_statistics": any(
+                event.fdr is not None and event.delta_psi is not None for event in dataset.events
+            ),
+            "has_gene_annotation": bool(dataset.annotation),
             "event_types": dataset.summary().get("event_types", {}),
             "groups": dataset.summary().get("groups", {}),
             "sample_count": len(dataset.samples),
@@ -2041,16 +2106,170 @@ def _groups_from_identical_upload(directory: Path, sample_ids: Sequence[str]) ->
 
 
 # 中文备注：数据接入：辅助处理previewingestion（参数：input_dir、settings、use_llm、enhancer）
+def _source_preview(
+    profiles: Sequence[FileProfile],
+    goal: str,
+    source_id: str,
+    legacy: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    legacy_source = {"rMATS": "rmats", "standard": "standard"}.get((legacy or {}).get("native_format"), "")
+    if legacy and legacy.get("status") == "bgi_single_sample":
+        legacy_source = "bgi"
+    detection, issues = sources.identify(profiles, legacy_source, (legacy or {}).get("source_files", ()))
+    candidates = detection["candidates"]
+    selected = source_id or (
+        candidates[0]["source_id"] if len(candidates) == 1 and candidates[0]["confidence"] == "high" else ""
+    )
+    mixed = len(candidates) > 1
+    if mixed:
+        issues.append(
+            sources._file_issue("mixed_sources_selected", "This preview uses the selected source from the mixed inputs.")
+            if source_id else
+            sources._file_issue("mixed_sources", "Multiple source signatures were found. Choose a source to review.")
+        )
+    tables = {}
+    if goal == "direct_peptide":
+        capabilities = {}
+    elif selected in sources.EXTERNAL:
+        capabilities, findings, tables = sources.external_inspection(
+            selected, detection["matches"].get(selected, []), profiles
+        )
+        issues.extend(findings)
+    elif legacy and not mixed and (not selected or selected == legacy_source):
+        summary = legacy.get("preview") or {}
+        validation = summary.get("validation") or legacy.get("validation") or {}
+        valid = bool(summary.get("valid_events")) and validation.get("ok", True)
+        stats = valid and summary.get("has_differential_statistics")
+        metadata = (legacy.get("group_suggestion_source") == "metadata"
+                    and len(summary.get("groups", {})) == 2
+                    and all(legacy.get("mapping", {}).get("sample_groups", {}).values()))
+        if legacy_source == "rmats" and not metadata:
+            stats = False
+        tables = {
+            profile.name: {"headers": profile.headers, "rows": profile.source_rows}
+            for profile, _ in detection["matches"].get(selected, []) if profile.source_rows
+        }
+        event_file = legacy.get("event_file") or {}
+        if not tables and event_file:
+            tables = {
+                profile.name: {"headers": profile.headers, "rows": profile.source_rows}
+                for profile in profiles if profile.name == event_file.get("name") and profile.source_rows
+            }
+        capabilities = {
+            "browse": sources.capability("available" if valid or legacy_source == "bgi" else "needs_input",
+                                         "legacy_preview", "Review the validated event or per-sample PSI preview."),
+            "differential": sources.capability("available" if stats else "needs_input", "differential_statistics",
+                                               "Differential filtering requires ΔPSI and FDR. For rMATS, supply the corresponding sample groups."),
+            "sample_psi": sources.capability(
+                "available" if valid and metadata and summary.get("sample_psi_columns") else "needs_input",
+                "sample_metadata", "Sample graphs require sample PSI and confirmed sample-to-group assignments."
+            ),
+            "enrichment": sources.capability(
+                "needs_confirmation" if stats and summary.get("has_gene_annotation") else "needs_input",
+                "enrichment_context",
+                "Enrichment requires differential events, matching gene annotation and a confirmed background."
+            ),
+            "candidate_peptides": sources.capability(
+                "needs_confirmation" if valid and legacy_source == "rmats" else "unsupported",
+                "reference_confirmation", "Use the existing candidate workflow with matched genome and annotation versions, or a validated event-to-CDS table."
+            ),
+        }
+    else:
+        ambiguous = mixed or (not source_id and bool(candidates))
+        capabilities = {
+            key: sources.capability(
+                "needs_confirmation" if ambiguous else "needs_input",
+                "confirm_source" if ambiguous else "validated_input_required",
+                "Choose a source to review and stage legacy analysis inputs separately."
+                if ambiguous else "Provide a readable result with the selected source's expected fields and records."
+            ) for key in sources.GOALS if key != "direct_peptide"
+        }
+        if source_id and source_id in {"rmats", "standard"}:
+            tables = {
+                profile.name: {"headers": profile.headers, "rows": profile.source_rows}
+                for profile, _ in detection["matches"].get(source_id, [])
+                if profile.source_rows and all(len(row) == profile.width for row in profile.source_rows)
+            }
+            if tables:
+                capabilities["browse"] = sources.capability(
+                    "available", "raw_preview", "Review source headers and sampled records in their original format."
+                )
+    capabilities["direct_peptide"] = sources.capability("needs_input", "peptide_hla_predictor", sources.DIRECT_PEPTIDE)
+    return {
+        "goal": goal or "browse",
+        "source_id": selected or None,
+        "source_candidates": candidates,
+        "capabilities": capabilities,
+        "missing_inputs": issues,
+        "source_tables": tables,
+        "provenance": {"rules_version": 1, "requested_source": source_id or None,
+                       "confirmed_source": source_id if source_id and (
+                           detection["matches"].get(source_id) or source_id == legacy_source
+                       ) else None,
+                       "validation_scope": "Headers and bounded sample rows for source recognition"},
+    }
+
+
 def preview_ingestion(
     input_dir: str | Path,
+    *,
+    settings: Any = None,
+    use_llm: bool | None = None,
+    enhancer: Any = None,
+    goal: str = "",
+    source_id: str = "",
+) -> dict[str, Any]:
+    """Inspect a source or continue through the existing import review."""
+    if goal and goal not in sources.GOALS:
+        raise ValueError(f"Unknown analysis goal: {goal}")
+    if source_id and source_id not in {*sources.DETECTORS, "standard", "bgi"}:
+        raise ValueError(f"Unknown splicing source: {source_id}")
+    if use_llm is None:
+        use_llm = not (goal or source_id)
+    path = Path(input_dir)
+    if goal != "direct_peptide" and not path.exists():
+        raise FileNotFoundError(f"Input not found: {path}")
+    if goal == "direct_peptide":
+        return {"status": "source_review", "native": False, **_source_preview([], goal, source_id)}
+    if path.is_file():
+        profiles = [profile_file(path, count_rows=False)]
+    else:
+        profiles = _profile_directory(path, count_rows=False)
+    detection, _ = sources.identify(profiles)
+    if sources.external_inputs(detection) or source_id in sources.EXTERNAL:
+        return {"status": "source_review", "native": False, "files": [profile.to_dict() for profile in profiles],
+                **_source_preview(profiles, goal, source_id)}
+    if not path.is_dir() and not goal and not source_id:
+        raise FileNotFoundError(f"Input directory not found: {path}")
+    try:
+        if path.is_file():
+            result = _native_preview(path) if detection["matches"].keys() & {"rmats", "standard"} else None
+            result = result or {"status": "source_review", "native": False}
+        else:
+            result = _preview_legacy(path, profiles, settings=settings, use_llm=use_llm, enhancer=enhancer)
+    except RmatsSampleMismatchError as error:
+        issue = sources._file_issue("rmats_sample_mismatch", str(error), severity="error")
+        review = _source_preview(profiles, goal, "rmats")
+        review["missing_inputs"].append(issue)
+        for target in ("differential", "sample_psi", "enrichment", "candidate_peptides"):
+            review["capabilities"][target] = sources.capability("needs_input", issue["code"], issue["message"])
+        return {"status": "source_review", "native": False, **review}
+    if source_id and source_id not in {candidate["source_id"] for candidate in
+                                       _source_preview(profiles, goal, "", result)["source_candidates"]}:
+        result = {"status": "source_review", "native": False}
+    return {**result, **_source_preview(profiles, goal, source_id, result)}
+
+
+def _preview_legacy(
+    directory: Path,
+    profiles: Sequence[FileProfile],
     *,
     settings: Any = None,
     use_llm: bool = True,
     enhancer: Any = None,
 ) -> dict[str, Any]:
-    """Profile ``input_dir``, propose a mapping and preview standardized events."""
+    """Run the legacy import paths after source recognition."""
     started = time.perf_counter()
-    directory = Path(input_dir)
     trace: list[dict[str, Any]] = []
 
     def step(name: str, status: str, detail_zh: str, detail_en: str) -> None:
@@ -2143,7 +2362,7 @@ def preview_ingestion(
         "严格加载器未识别数据，开始逐文件画像。",
         "Strict loader did not recognize the input; profiling files individually.",
     )
-    profiles = _profile_directory(directory)
+    _complete_profile_counts(profiles)
     supported = [profile for profile in profiles if profile.supported and profile.headers]
     step(
         "profile",
@@ -2606,10 +2825,17 @@ def apply_ingestion(
     directory = Path(input_dir)
     if not directory.is_dir():
         raise FileNotFoundError(f"Input directory not found: {directory}")
+    profiles = _profile_directory(directory, count_rows=False)
+    detection, _ = sources.identify(profiles)
+    if sources.external_inputs(detection):
+        raise ValueError("These inputs include a preview-only splicing source. Stage validated legacy inputs separately.")
     if mapping.get("adapter") == "bgi_single_sample":
         from epitoperank.data.bgi_report import apply as apply_bgi
         return apply_bgi(directory, mapping, Path(output_dir) if output_dir else None)
-    profiles = _profile_directory(directory)
+    if detection["matches"].get("rmats"):
+        # A manual field mapping must not override the rMATS sample-position check.
+        _native_preview(directory)
+    _complete_profile_counts(profiles)
     supported = [profile for profile in profiles if profile.supported and profile.headers]
     if not supported:
         raise ValueError("No parseable table was found; nothing to convert")
@@ -2677,6 +2903,13 @@ def apply_native_groups(input_dir: str | Path, sample_groups: Mapping[str, str])
     """Save a reviewed assignment for a recognized input in its upload directory."""
     directory = Path(input_dir)
     dataset = load_dataset(directory)
+    if dataset.source_format == "rMATS":
+        original_groups = {sample.sample_id: sample.group for sample in dataset.samples}
+        if not original_groups or dict(sample_groups) != original_groups:
+            raise ValueError("rMATS groups must match the original comparison. Supply a complete sample metadata "
+                             "table in rMATS input order, or regenerate the comparison to change groups.")
+        return {"path": str(directory), "sample_count": len(original_groups),
+                "groups": dict(Counter(original_groups.values()))}
     sample_ids = {sample_id for event in dataset.events for sample_id in event.psi_by_sample}
     if not sample_ids:
         raise ValueError("No per-sample PSI values are available for group assignment")

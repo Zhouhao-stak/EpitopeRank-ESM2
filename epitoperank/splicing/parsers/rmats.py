@@ -25,6 +25,7 @@ from __future__ import annotations
 import csv
 import gzip
 import logging
+import math
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -419,11 +420,17 @@ def infer_event_type(path: str | Path) -> str | None:
     return header_type or name_type
 
 
+class RmatsSampleMismatchError(ValueError):
+    """The sample metadata cannot be matched to the rMATS PSI positions."""
+
+
 def parse_rmats_file(
     path: str | Path,
     event_type: str | None = None,
     group1_samples: list[str] | None = None,
     group2_samples: list[str] | None = None,
+    *,
+    strict_samples: bool = False,
 ) -> list[StandardEvent]:
     """Parse one rMATS JC table into standardized events.
 
@@ -442,7 +449,6 @@ def parse_rmats_file(
         return []
     group1 = list(group1_samples or [])
     group2 = list(group2_samples or [])
-    sample_ids = [*group1, *group2]
     events: list[StandardEvent] = []
     try:
         handle = _open_text(path)
@@ -479,9 +485,28 @@ def parse_rmats_file(
                     coord_err,
                 )
                 continue
-            control_psi = _numbers(_pick(row, "inclevel1", "inc_level_1", "psi_1"), float)
-            experiment_psi = _numbers(_pick(row, "inclevel2", "inc_level_2", "psi_2"), float)
-            mean_control, mean_experiment = _mean(control_psi), _mean(experiment_psi)
+            control_psi = _pick(row, "inclevel1", "inc_level_1", "psi_1")
+            experiment_psi = _pick(row, "inclevel2", "inc_level_2", "psi_2")
+            psi_by_sample = {}
+            means = []
+            for group_number, samples, field in ((1, group1, control_psi), (2, group2, experiment_psi)):
+                slots = [_to_float(value) for value in field.split(",")] if field else []
+                observed = {index: value for index, value in enumerate(slots)
+                            if value is not None and math.isfinite(value)}
+                means.append(_mean(list(observed.values())))
+                if not samples or not slots:
+                    continue
+                if len(samples) != len(slots):
+                    # A single NA can represent a group with no PSI observations.
+                    if strict_samples and (len(slots) > 1 or observed):
+                        raise RmatsSampleMismatchError(
+                            f"{path.name}, row {row_num}: rMATS group {group_number} has "
+                            f"{len(slots)} PSI positions but metadata lists {len(samples)} samples. "
+                            "Supply all sample IDs in the same group and within-group order as the rMATS run."
+                        )
+                    continue
+                psi_by_sample.update((samples[index], value) for index, value in observed.items())
+            mean_control, mean_experiment = means
             ijc1 = sum(_numbers(_pick(row, "ijc_sample_1", "ijc_sample1"), int))
             ijc2 = sum(_numbers(_pick(row, "ijc_sample_2", "ijc_sample2"), int))
             sjc1 = sum(_numbers(_pick(row, "sjc_sample_1", "sjc_sample1"), int))
@@ -489,12 +514,6 @@ def parse_rmats_file(
             inclusion = ijc1 + ijc2
             exclusion = sjc1 + sjc2
             ijc_sjc_summary = f"IJC1={ijc1};SJC1={sjc1};IJC2={ijc2};SJC2={sjc2}"
-            psi_values = [*control_psi, *experiment_psi]
-            psi_by_sample = {
-                sample_id: psi_values[index]
-                for index, sample_id in enumerate(sample_ids)
-                if index < len(psi_values)
-            }
             delta = (
                 None
                 if mean_control is None or mean_experiment is None
@@ -538,6 +557,8 @@ def parse_rmats_directory(
     rmats_output: str | Path,
     group1_samples: list[str],
     group2_samples: list[str],
+    *,
+    strict_samples: bool = False,
 ) -> list[StandardEvent]:
     """Parse all rMATS tables found in ``rmats_output``.
 
@@ -547,7 +568,7 @@ def parse_rmats_directory(
     events: list[StandardEvent] = []
     for event_type, table in discover_rmats_tables(rmats_output).items():
         events.extend(
-            parse_rmats_file(table.path, event_type, group1_samples, group2_samples)
+            parse_rmats_file(table.path, event_type, group1_samples, group2_samples, strict_samples=strict_samples)
         )
     return events
 

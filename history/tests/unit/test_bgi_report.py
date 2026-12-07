@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from epitoperank.data.bgi_report import apply, preview
+from epitoperank.data.ingestion import preview_ingestion
 from epitoperank.data.loader import load_dataset
 
 
@@ -39,3 +40,8 @@ def test_bgi_report_recognizes_flat_browser_upload(tmp_path: Path) -> None:
     result = preview(tmp_path)
     assert result is not None
     assert result["files_count"] == 2
+    inspection = preview_ingestion(tmp_path, goal="sample_psi")
+    assert inspection["source_id"] == "bgi"
+    assert set(inspection["source_tables"]) == {"OC_001.SE.xls", "OC_002.SE.xls"}
+    assert inspection["capabilities"]["sample_psi"]["status"] == "needs_input"
+    assert inspection["capabilities"]["differential"]["status"] == "needs_input"

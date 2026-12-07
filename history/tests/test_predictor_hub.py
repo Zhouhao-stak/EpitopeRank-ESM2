@@ -28,7 +28,7 @@ from epitoperank.peptide.predictor_hub import (
 )
 
 HERE = Path(__file__).parent
-CONFIG = load_config(HERE.parent / "config" / "predictor_hub.example.yaml")
+CONFIG = load_config(HERE.parents[1] / "config" / "predictor_hub.example.yaml")
 CLASS_I = "HLA-A*02:01"
 CLASS_II = "HLA-DRB1*01:01"
 TOOLS = build_registry({

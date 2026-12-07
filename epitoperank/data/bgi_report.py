@@ -12,6 +12,7 @@ import re
 import sqlite3
 import tempfile
 from collections import Counter
+from itertools import islice
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -61,7 +62,7 @@ def preview(directory: Path, *, enhancer: Any = None) -> dict[str, Any] | None:
             try:
                 path, sample, kind = files[0]
                 with path.open(encoding="utf-8-sig") as handle:
-                    rows = list(csv.reader(handle, delimiter="\t"))[:4]
+                    rows = list(islice(csv.reader(handle, delimiter="\t"), 4))
                 raw_headers = rows[0] if rows else []
                 raw_examples = rows[1:] if len(rows) > 1 else []
                 if local_llm:
@@ -107,6 +108,7 @@ def preview(directory: Path, *, enhancer: Any = None) -> dict[str, Any] | None:
         "issues": [{"severity": "warning", "code": "single_sample_only", "message": note,
                     "message_en": "Per-sample PSI only; no differential test or biological groups."}],
         "files_count": len(files),
+        "source_files": [path.relative_to(directory).as_posix() for path, _, _ in files],
         "privacy": "模型只接收一个代表文件的列名和最多三行样例。",
         "privacy_en": "The model receives headers and at most three rows from one representative file.",
         "agent_trace": [{"step": "profile", "status": "ok", "detail": f"识别 {len(files)} 个逐样本剪接表。",

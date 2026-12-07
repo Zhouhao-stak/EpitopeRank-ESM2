@@ -1,7 +1,7 @@
 # EpitopeRank 完整使用文档
 
 > EpitopeRank 是一个基于 AI 的 RNA 可变剪接分析与新抗原（候选肽）生成平台。
-> 数据格式：**只支持 rMATS 输出格式**（其他格式请先用 rMATS 产出，或走「智能接入」重映射）。
+> rMATS 和内部标准事件表可进入完整分析流程。SUPPA2、MAJIQ/VOILA、LeafCutter 的指定格式支持原始结果预览、来源原生差异筛选及 PSI 或计数汇总。
 
 > 🚩 **第一次用？先看图文教程** [`手把手教程.html`](手把手教程.html)：从启动到出肽，
 > 12 张界面截图 + 一套真实数据的实跑数字，照着点一遍就会。本文档是查细节用的手册。
@@ -55,7 +55,7 @@
 
 ### 3.1 rMATS 结果文件（必需）
 
-放入 rMATS 输出目录中的 **Junction Count（JC）表**，支持全部 5 类事件，文件名必须完全一致：
+可使用 rMATS 的 JC 或 JCEC 表，支持以下 5 类事件。程序按表头识别事件类型。A3SS 和 A5SS 的表头相同，文件名需保留相应类型标记。
 
 | 事件类型 | 文件名 | 剪接类型 |
 |---|---|---|
@@ -96,6 +96,8 @@ S2	tumor	tumor	lung	b1
 S3	normal	normal	lung	b1
 ```
 
+导入原始 rMATS 结果时，样本表应包含该次比较的全部样本。组名按字母顺序对应 rMATS 的组 1 和组 2，每组内的行顺序应与 rMATS 输入顺序一致。样本数量不匹配时，系统会停止分析并要求补齐样本表。需要修改比较分组时，应重新运行 rMATS。
+
 > **v1.4.2：请不要跳过这张表。** rMATS 解析器用样本 ID 生成 `psi_by_sample`，缺表时每个事件的
 > `valid_sample_count` 都是 0，质量闸门会判「有效样本数不足」并挡掉全部显著事件，最后只得到一份
 > 没有候选、没有图表的空报告。输入目录也要指向**单个数据集文件夹**，不要指向多个数据集共用的
@@ -105,9 +107,35 @@ S3	normal	normal	lung	b1
 
 必需列：`gene_id, log2FC, pvalue, padj, baseMean`。
 
-### 3.4 智能接入（格式不标准时）
+### 3.4 来源与分析目标检查
 
-上传后系统会自动尝试解析；识别不出标准 rMATS 列时，会弹出「智能接入检查」让你确认列映射和样本分组（华大 RNAref 逐样本 `.xls` 就走这条路）。确认后自动转成标准表再分析。
+在 Web 或桌面版打开「新建分析项目」，选择文件或结果目录。选择「原有分析流程」可继续既有 rMATS、内部标准表和自定义兼容表的导入。华大 RNAref 逐样本 `.xls` 经分组确认后可生成探索性 PSI 表；华大逐样本报告本身没有组间显著性检验。
+
+也可以选择浏览结果、差异筛选、样本 PSI 图、基因富集或候选肽与 HLA，先查看来源依据、抽样记录和所需材料。如果同时识别到多个来源，选定来源后点「重新检查」。需要补材料时点「补充文件」，可添加元数据或替换同名文件。需要运行原有分析时，把该来源的输入放在单独目录。已有肽序列可直接选择「已有肽序列」，进入肽与 HLA 预测。
+
+| 首期识别范围 | 文件或内容示例 | 预览中的统计语义 |
+| --- | --- | --- |
+| rMATS 原有 JC/JCEC 布局 | `SE.MATS.JC.txt`、`A5SS.MATS.JCEC.txt.gz` | 现有分析继续使用内部 ΔPSI 方向。源表的 `IncLevelDifference` 按 rMATS 原义展示。 |
+| SUPPA2 局部事件和转录本 | `comparison.dpsi`、`condition.psi`、`events.ioe`，以及无表头的多条件 `.dpsi.gz` | 保留源表的 ΔPSI、`p-val` 和逐样本 PSI。无表头时按位置编号比较列。 |
+| MAJIQ/VOILA | PSI/ΔPSI TSV、HET TSV、modulize 汇总 | 保留 LSV、模块和各连接的统计量。变化概率与其阈值属于原始模型，含义与 FDR 不同。 |
+| LeafCutter | 显著性表、含分组列的效应表、`*.counts.gz` 或 `*.counts_sample.gz` | `p.adjust` 属于 cluster，`deltapsi` 属于单条内含子。计数表保留计数或比值。 |
+
+选择「差异筛选」或「样本 PSI」后，在导入检查窗口点击「运行分析」，即可下载结果 TSV 或打开报告。SUPPA2 按每个比较的源表 p 值和 ΔPSI 筛选。LeafCutter 分别筛选 cluster 校正 p 值和内含子效应量。MAJIQ ΔPSI 使用导出的变化概率，HET 使用所有已导出检验的最大 p 值及组间中位数 PSI 差。样本汇总保留源表单位，例如逐样本 PSI、内含子计数或连接的组中位数 PSI。MAJIQ 二进制请先用适用版本导出 TSV。富集、ORF 和候选肽继续使用已支持的原有输入路径。
+
+已使用上游 TRA2、Busskamp、VOILA HET 和 Geuvadis 公开数据验证上述预览布局。 [SUPPA2 官方教程](https://github.com/comprna/SUPPA/wiki/SUPPA2-tutorial) · [MAJIQ HET 官方示例](https://biociphers.bitbucket.io/majiq-docs/gallery/heterogen-vignette.html) · [LeafViz Geuvadis 样例](https://github.com/jackhump/leafviz)
+
+**CLI 和 API**
+
+```bash
+python run.py inspect examples/demo_rmats --goal differential
+python run.py inspect ./exports --source suppa2 --goal sample_psi
+python run.py analyze --input ./exports --source suppa2 --goal differential --query "筛选已发表的差异剪接统计量"
+python run.py inspect --goal direct_peptide
+```
+
+`POST /api/ingest/preview` 可接收 `input_dir` 或新增的 `input_file`，以及可选的 `goal`、`source_id`。返回 `source_candidates`、`capabilities`、`missing_inputs`、`source_tables` 和 `provenance`。能力状态分别为 `available`（可用）、`needs_input`（缺材料）、`needs_confirmation`（待确认）和 `unsupported`（尚未支持）。选择 `direct_peptide` 时无需输入路径。
+
+`POST /api/analyze` 接收 `input_dir`、`query`、可选的 `source_id` 和 `goal`。来源原生分析返回 `analysis_type: "source_native"`、`run_id`、分文件统计和结果预览。可从 `/api/splicing/source-results/{run_id}/` 下载 `results.tsv`、`summary.json` 或 `report.html`。阈值使用现有配置，也可通过 `thresholds.fdr`、`thresholds.delta_psi` 及 VOILA 的 `min_probability` 覆盖。SUPPA2 的源表 p 值保留上游语义，LeafCutter 的内含子效应筛选仅按 ΔPSI。
 
 ### 3.5 高级阈值（可选）
 
@@ -304,7 +332,7 @@ nginx 前置时必须设置 `client_max_body_size 2048m;`（见 `deploy/nginx.co
 系统不读该列，而是用 `IncLevel2` 均值 − `IncLevel1` 均值重新计算 ΔPSI，两列本身可能有细微差异。
 
 **Q3：非 rMATS 格式（华大报告、自定义表格）能用吗？**
-能，走「智能接入」：上传后确认列映射与分组即可转成标准 rMATS 风格表。但内部只保留 rMATS 事件模型（SE/A5SS/A3SS/MXE/RI）。
+兼容事件模型的自定义表可通过「智能接入」确认映射。华大逐样本表可生成探索性 PSI 表。SUPPA2、MAJIQ/VOILA 和 LeafCutter 的已覆盖布局可检查来源和原始记录，见第 3.4 节。
 
 **Q4：服务器是 NFS 存储，SQLite 会不会坏？**
 默认已关闭 WAL（`EPITOPERANK_SQLITE_WAL` 默认 0）；本地磁盘部署可设 `EPITOPERANK_SQLITE_WAL=1` 提升并发。

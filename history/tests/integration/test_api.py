@@ -345,7 +345,7 @@ class TestHistoryEndpoints:
         base.drawString(90, 710, "Splicing results")
         base.save()
         url = "/api/report/SPN-HISTORY"
-        assert "No candidate run is saved" in stored_project.get(url).text
+        assert "No candidate neoantigen run is saved" in stored_project.get(url).text
 
         results = project / "neoantigen_results"
         results.mkdir()
@@ -363,9 +363,9 @@ class TestHistoryEndpoints:
         pages = PdfReader(BytesIO(pdf.content)).pages
         for content in (html.text, "\n".join(page.extract_text() for page in pages)):
             assert "Splicing results" in content
-            assert "Candidate peptides and neoantigens" in content
+            assert "Predicted Neoantigens" in content and "Candidate Peptides" in content
             assert all(value in content for value in ("ATLGFGAY", "SE:0", "HLA-A*02:01", "0.2", "strong"))
-        assert "Candidate peptides" not in (project / "report.html").read_text(encoding="utf-8")
+        assert "Predicted Neoantigens" not in (project / "report.html").read_text(encoding="utf-8")
 
     def test_project_list_carries_counters(self, stored_project):
         response = stored_project.get("/api/projects")

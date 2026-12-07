@@ -618,6 +618,13 @@ td.mono { font-family: var(--font-mono); font-size: 12px; color: var(--text-mute
 .ingest-issue.info .tag { color: var(--accent); background: var(--accent-soft); }
 .ingest-preview-table { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
 .ingest-preview-table table { min-width: 620px; }
+#ingest-confirm[hidden] { display: none; }
+.ingest-source-options { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.ingest-source-options label { display: grid; gap: 5px; }
+.ingest-source-options input[type="file"] { display: block; max-width: min(100%, 260px); }
+.ingest-source-review { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.ingest-source-review ul { padding-inline-start: 20px; }
+.ingest-source-review li + li { margin-top: 6px; }
 .ingest-footer { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--border); background: var(--surface-2); }
 .ingest-footer .ingest-error { margin-right: auto; font-size: 12.5px; color: var(--danger); }
 @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
@@ -767,10 +774,10 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
 <body>
 <div class="app">
   <button class="nav-scrim" tabindex="-1" aria-label="关闭导航" onclick="toggleNavigation(false)"></button><aside class="sidebar" id="app-navigation" aria-label="主导航"><div class="nav-fluid-marker" aria-hidden="true"></div><button class="drawer-close btn btn-secondary" type="button" onclick="toggleNavigation(false)">关闭菜单</button>
-    <div class="brand"><div class="brand-mark" aria-hidden="true"><img src="/assets/logo.png" alt="EpitopeRank" width="40" height="40"/></div><div class="brand-text"><div class="brand-name">EpitopeRank</div><div class="brand-tagline">rMATS 剪接新抗原 · ESM-2</div></div></div>
+    <div class="brand"><div class="brand-mark" aria-hidden="true"><img src="/assets/logo.png" alt="EpitopeRank" width="40" height="40"/></div><div class="brand-text"><div class="brand-name">EpitopeRank</div><div class="brand-tagline">剪接分析与候选肽筛选</div></div></div>
     <div class="nav-section"><div class="nav-label">核心流程</div>
       <button type="button" class="nav-item active" data-page="dashboard" aria-current="page" title="项目工作台 (Alt+1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/></svg>项目工作台</button>
-      <button type="button" class="nav-item" data-page="pipeline" title="rMATS 分析 (Alt+2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16 M4 12h16 M4 19h16 M8 3v4 M16 10v4 M10 17v4"/></svg>rMATS 分析</button>
+      <button type="button" class="nav-item" data-page="pipeline" title="可变剪接分析 (Alt+2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16 M4 12h16 M4 19h16 M8 3v4 M16 10v4 M10 17v4"/></svg>可变剪接分析</button>
       <button type="button" class="nav-item" data-page="explorer" title="剪接事件 (Alt+3)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M4 10h16 M10 4v16"/></svg>剪接事件</button>
       <button type="button" class="nav-item" data-page="neoantigen" title="新抗原 &amp; ESM-2 (Alt+4)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h5l3-8 4 16 3-8h3"/></svg>新抗原 &amp; ESM-2</button>
     </div>
@@ -780,7 +787,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
       <button type="button" class="nav-item" data-detail="1" onclick="openProjectDetail()" title="项目详情"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z M4 9h16 M9 9v11 M14 4v5"/></svg>项目详情</button>
       <button type="button" class="nav-item" data-page="settings" title="设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3 M12 18v3 M3 12h3 M18 12h3 M6 6l2 2 M16 16l2 2 M6 18l2-2 M16 8l2-2 M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0"/></svg>设置</button>
     </div>
-    <div class="sidebar-foot" title="ESM-2-650M LoRA + rMATS 本地引擎"><span class="pulse" aria-hidden="true"></span><span>rMATS · ESM-2 引擎就绪</span></div>
+    <div class="sidebar-foot" title="本地分析与 ESM-2 评分"><span class="pulse" aria-hidden="true"></span><span>分析服务就绪</span></div>
   </aside>
   <a class="skip-link" href="#workspace-content">跳到工作区</a><main class="main">
     <div class="topbar">
@@ -799,7 +806,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
           <button type="button" data-lang="en" aria-pressed="false">EN</button>
         </div>
         <button class="btn btn-secondary btn-sm" onclick="refreshData()">刷新</button>
-        <button class="btn btn-primary btn-sm" onclick="showUploadModal()">+ 新建 rMATS 分析</button>
+        <button class="btn btn-primary btn-sm" onclick="showUploadModal()">+ 新建分析</button>
       </div>
     </div>
     <div class="content" id="workspace-content" tabindex="-1">
@@ -832,7 +839,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
             <div style="font-size: 12px; margin-top: 12px; color: var(--text-muted);">本地分析引擎在线</div>
           </div>
         </div>
-<section class="start-guide" aria-label="开始使用"><svg class="hero-art" viewBox="0 0 640 320" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><line class="intron" x1="48" y1="68" x2="592" y2="68"/><rect class="exon" x="62" y="52" width="94" height="32" rx="7"/><rect class="exon alt" x="256" y="52" width="96" height="32" rx="7"/><rect class="exon" x="454" y="52" width="110" height="32" rx="7"/><path class="arc" d="M156 52 C190 22, 222 22, 256 52"/><path class="arc" d="M352 52 C386 22, 420 22, 454 52"/><path class="arc skip" d="M109 52 C180 -6, 426 -6, 509 52"/><path class="signal" d="M109 52 C180 -6, 426 -6, 509 52"/><path class="groove" d="M110 264 Q320 310 530 264"/><path class="bond" d="M148 238 L204 224 L260 240 L316 220 L372 238 L428 224 L484 238"/><circle class="bead" cx="148" cy="238" r="7"/><circle class="bead" cx="204" cy="224" r="7"/><circle class="bead" cx="260" cy="240" r="7"/><circle class="bead hot" cx="316" cy="220" r="9"/><circle class="bead" cx="372" cy="238" r="7"/><circle class="bead" cx="428" cy="224" r="7"/><circle class="bead" cx="484" cy="238" r="7"/></svg><div><span class="hero-eyebrow">rMATS · ORF 重建 · ESM-2-650M LoRA</span><h2>从剪接事件，走向<em>高免疫原性</em>新抗原。</h2><p>上传 rMATS 差异剪接数据，一键完成统计筛选、跨连接点 ORF 重建与 IEDB + ESM-2 融合排序。</p><button class="btn btn-primary" onclick="showUploadModal()">新建分析项目</button><button class="btn btn-secondary" onclick="navigateTo('peptide')">已有肽序列？直接预测</button></div><ol><li><b>01</b><span><strong>准备数据</strong>支持 rMATS 五类事件表与报告目录导入</span></li><li><b>02</b><span><strong>剪接与 ORF</strong>确认字段映射，筛选显著事件并重建 ORF</span></li><li><b>03</b><span><strong>新抗原排序</strong>IEDB MHC 结合 + ESM-2 免疫原性融合排序</span></li></ol></section>
+<section class="start-guide" aria-label="开始使用"><svg class="hero-art" viewBox="0 0 640 320" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><line class="intron" x1="48" y1="68" x2="592" y2="68"/><rect class="exon" x="62" y="52" width="94" height="32" rx="7"/><rect class="exon alt" x="256" y="52" width="96" height="32" rx="7"/><rect class="exon" x="454" y="52" width="110" height="32" rx="7"/><path class="arc" d="M156 52 C190 22, 222 22, 256 52"/><path class="arc" d="M352 52 C386 22, 420 22, 454 52"/><path class="arc skip" d="M109 52 C180 -6, 426 -6, 509 52"/><path class="signal" d="M109 52 C180 -6, 426 -6, 509 52"/><path class="groove" d="M110 264 Q320 310 530 264"/><path class="bond" d="M148 238 L204 224 L260 240 L316 220 L372 238 L428 224 L484 238"/><circle class="bead" cx="148" cy="238" r="7"/><circle class="bead" cx="204" cy="224" r="7"/><circle class="bead" cx="260" cy="240" r="7"/><circle class="bead hot" cx="316" cy="220" r="9"/><circle class="bead" cx="372" cy="238" r="7"/><circle class="bead" cx="428" cy="224" r="7"/><circle class="bead" cx="484" cy="238" r="7"/></svg><div><h2>可变剪接分析</h2><p>上传剪接结果，识别数据来源，查看差异事件、样本汇总和分析报告。</p><button class="btn btn-primary" onclick="showUploadModal()">新建分析项目</button><button class="btn btn-secondary" onclick="navigateTo('peptide')">已有肽序列？直接预测</button></div><ol><li><b>01</b><span><strong>准备数据</strong>选择剪接结果表或数据目录</span></li><li><b>02</b><span><strong>检查并分析</strong>核对来源与样本信息，选择分析目标</span></li><li><b>03</b><span><strong>查看结果</strong>浏览筛选结果并下载报告</span></li></ol></section>
         <div class="grid grid-2">
           <div class="card">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
@@ -865,7 +872,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
           </div>
         </div>
       </div>
-      <div class="page" id="page-pipeline"><header class="workspace-heading"><div><h1>分析流程</h1><p>查看数据处理、统计分析与解读进度，定位当前执行阶段。</p></div></header>
+      <div class="page" id="page-pipeline"><header class="workspace-heading"><div><h1>可变剪接分析</h1><p>查看数据处理、统计分析与解读进度，定位当前执行阶段。</p></div></header>
         <div class="card" style="margin-bottom: 24px;">
           <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
             <div>
@@ -1173,7 +1180,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
           <div style="font-size:16px;font-weight:600;margin-bottom:10px;">1 · 描述目标</div>
           <textarea id="mission-query" class="trace-control" rows="2" style="width:100%;resize:vertical;" placeholder="例如：为 UPF1 敲低样本找 3 个可验证的 MHC-I 新抗原候选">为 UPF1 敲低样本找 3 个可验证的 MHC-I 新抗原候选</textarea>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center;">
-            <input id="mission-input" class="trace-control" style="flex:1;min-width:280px;" placeholder="输入数据目录，例如 E:/rMATS_data/UPF1_KD_vs_scr2">
+            <input id="mission-input" class="trace-control" style="flex:1;min-width:280px;" placeholder="输入数据目录，例如 E:/splicing_data/comparison">
             <button class="btn btn-sm btn-primary" onclick="missionGenerate()">生成计划</button>
           </div>
           <div id="mission-plan-status" class="trace-meta" style="margin-top:8px;"></div>
@@ -1216,12 +1223,12 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
           <div id="mission-verify-result" class="trace-meta" style="margin-top:10px;"></div>
         </div>
       </div>
-<div class="page" id="page-settings"><header class="workspace-heading"><div><h1>工作区设置</h1><p>配置可选大模型解读服务，查看 ESM-2 免疫原性与 rMATS 核心管线状态。</p></div></header>
+<div class="page" id="page-settings"><header class="workspace-heading"><div><h1>工作区设置</h1><p>配置可选的大模型解读服务，查看分析与 ESM-2 评分状态。</p></div></header>
         <div class="grid grid-2">
           <div class="card">
             <div style="font-size: 16px; font-weight: 600; margin-bottom: 6px;">可选大模型配置</div>
             <div style="font-size: 13px; color: var(--text-secondary); margin-bottom: 18px;">
-              仅用于报告里的 AI 叙述解读（不配置也可完整运行 rMATS 分析与 ESM-2 排序）。密钥仅保存在本机。
+              大模型用于报告解读。本地剪接分析和 ESM-2 排序可独立运行。密钥保存在本机。
             </div>
             <div class="model-config-body" style="display: block;">
               <div class="cfg-row"><label for="cfg-base">Base URL</label><input id="cfg-base" type="text" autocomplete="off" placeholder="https://api.deepseek.com"></div>
@@ -1254,7 +1261,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
                 <button class="btn btn-secondary btn-sm" type="button" onclick="loadEsm2Config(true)">重新检测</button>
                 <span class="cfg-msg" id="esm2-cfg-msg"></span>
               </div>
-              <div class="cfg-hint" id="esm2-cfg-detail" style="margin-top:8px;">支持 rMATS 五类剪接表 → ORF 自动重建 → IEDB NetMHCpan-4.1 + ESM-2-650M LoRA 6 维融合排序。</div>
+              <div class="cfg-hint" id="esm2-cfg-detail" style="margin-top:8px;">可对候选肽进行 ESM-2 免疫原性评分，并结合 IEDB NetMHCpan-4.1 的 HLA 结合预测进行排序。</div>
             </div>
           </div>
         </div>
@@ -1687,6 +1694,18 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
       <input type="text" id="analysis-query" placeholder="输入分析查询（如 compare treatment vs control）" style="width: 100%; padding: 10px; border: 1px solid var(--gray-300); border-radius: var(--radius); font-size: 14px; font-family: var(--font-sans); color: var(--gray-900); background: var(--white);">
     </div>
     <div style="margin-bottom: 24px;">
+      <label for="ingest-upload-goal">分析目标 / Analysis goal</label>
+      <select id="ingest-upload-goal" onchange="updateFileList()">
+        <option value="">原有分析流程 / Standard workflow</option>
+        <option value="browse">浏览原始结果 / Browse results</option>
+        <option value="differential">差异筛选 / Differential filtering</option>
+        <option value="sample_psi">样本 PSI 图 / Sample PSI</option>
+        <option value="enrichment">基因富集 / Gene enrichment</option>
+        <option value="candidate_peptides">候选肽与 HLA / Candidate peptides and HLA</option>
+        <option value="direct_peptide">已有肽序列 / Direct peptide prediction</option>
+      </select>
+    </div>
+    <div style="margin-bottom: 24px;">
       <label style="display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; color: var(--gray-700);">上传文件</label>
       <div id="drop-zone" role="button" tabindex="0" aria-label="选择数据文件" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click();}" style="border: 2px dashed var(--gray-300); border-radius: var(--radius); padding: 40px; text-align: center; cursor: pointer; transition: all 0.2s; background: var(--gray-100);" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)" onclick="document.getElementById('file-input').click()">
         <div style="font-size: 36px; margin-bottom: 12px;"></div>
@@ -1695,7 +1714,7 @@ body.motion-paused .start-guide::before { left: 72% !important; top: 40% !import
       </div>
       <input type="file" id="file-input" multiple style="display: none;" onchange="handleFileSelect(event)">
       <input type="file" id="report-directory-input" webkitdirectory directory multiple style="display: none;" onchange="handleReportDirectory(event)">
-      <button type="button" class="btn btn-secondary" style="margin-top: 10px;" onclick="document.getElementById('report-directory-input').click()">选择华大报告目录</button>
+      <button type="button" class="btn btn-secondary" style="margin-top: 10px;" onclick="document.getElementById('report-directory-input').click()">选择数据目录</button>
       <div id="file-list" style="margin-top: 12px;"></div>
     </div>
     <div style="display: flex; gap: 12px; justify-content: flex-end;">
@@ -4718,6 +4737,7 @@ function closeUploadModal() {
   document.getElementById('upload-modal').style.display = 'none';
   document.getElementById('project-name').value = '';
   document.getElementById('analysis-query').value = '';
+  document.getElementById('ingest-upload-goal').value = '';
   selectedFiles = [];
   updateFileList();
 }
@@ -4766,9 +4786,10 @@ function handleFileSelect(event) {
 
 // 中文备注：响应整个报告目录选择框变更并收集目录内文件。
 function handleReportDirectory(event) {
-  const files = Array.from(event.target.files).filter(file => /.+[.](SE|MXE|A3SS|A5SS|RI)[.]xls$/i.test(file.name));
+  const files = Array.from(event.target.files).filter(file =>
+    /[.](csv|tsv|txt|tab|xlsx?|xlsm|psi|dpsi|ioe|majiq|voila|counts|counts_sample)([.]gz)?$/i.test(file.name));
   if (!files.length) {
-    AppNotify.toast('目录中没有找到华大逐样本剪接表（如 OC_001.SE.xls）', 'error');
+    AppNotify.toast(ingestT('目录中没有可检查的结果文件。', 'No result files found in this directory.'), 'error');
     return;
   }
   handleFiles(files);
@@ -4786,14 +4807,17 @@ function handleFiles(files) {
 function updateFileList() {
   const fileListDiv = document.getElementById('file-list');
   const startBtn = document.getElementById('start-analysis-btn');
+  const goal = document.getElementById('ingest-upload-goal').value;
+  startBtn.textContent = goal === 'direct_peptide' ? ingestT('打开肽预测', 'Open peptide prediction')
+    : goal ? ingestT('检查输入', 'Check inputs') : ingestT('开始分析', 'Start analysis');
   
   if (selectedFiles.length === 0) {
     fileListDiv.innerHTML = '';
-    startBtn.disabled = true;
+    startBtn.disabled = goal !== 'direct_peptide';
   } else {
     fileListDiv.innerHTML = (selectedFiles.length > 30 ? '<div style="margin-bottom:8px">已选择 ' + selectedFiles.length + ' 个文件（仅显示前 30 个）</div>' : '') + selectedFiles.slice(0, 30).map((file, index) => 
       `<div style="padding: 8px; background: var(--bg); border-radius: var(--radius); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: center;">
-        <span style="font-size: 13px;">${file.name}</span>
+        <span style="font-size: 13px;">${ingestEsc(file.name)}</span>
         <button onclick="removeFile(${index})" style="background: none; border: none; cursor: pointer; color: var(--danger); font-size: 16px;">×</button>
       </div>`
     ).join('');
@@ -4809,9 +4833,15 @@ function removeFile(index) {
 
 // 中文备注：上传文件并触发数据接入预览或启动完整剪接分析流水线。
 async function startAnalysis() {
-  const projectName = document.getElementById('project-name').value.trim();
+  const goal = document.getElementById('ingest-upload-goal').value;
+  if (goal === 'direct_peptide') {
+    closeUploadModal();
+    navigateTo('peptide');
+    return;
+  }
+  const projectName = document.getElementById('project-name').value.trim() || (goal && selectedFiles[0]?.name);
   const analysisQuery = document.getElementById('analysis-query').value.trim() ||
-    (selectedFiles.some(file => /.+[.](SE|MXE|A3SS|A5SS|RI)[.]xls$/i.test(file.name)) ? 'Explore per-sample PSI' : '');
+    (goal ? ingestGoalLabel(goal) : (selectedFiles.some(file => /.+[.](SE|MXE|A3SS|A5SS|RI)[.]xls$/i.test(file.name)) ? 'Explore per-sample PSI' : ''));
   
   if (!projectName) {
     AppNotify.toast('请输入项目名称', 'warning');
@@ -4879,7 +4909,7 @@ async function startAnalysis() {
       const previewResponse = await fetch('/api/ingest/preview', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ input_dir: uploadDir, use_llm: true })
+        body: JSON.stringify({ input_dir: uploadDir, goal: goal, use_llm: !goal })
       });
       if (previewResponse.ok) {
         preview = await previewResponse.json();
@@ -4890,7 +4920,7 @@ async function startAnalysis() {
       console.warn('ingest preview unavailable:', previewError);
     }
 
-    if (preview && preview.native && (!preview.validation || preview.validation.ok) && !(preview.sample_ids || []).length) {
+    if (!goal && preview && preview.native && (!preview.validation || preview.validation.ok) && !(preview.sample_ids || []).length) {
       statusDiv.innerHTML = '<span class="status status-running"><span class="status-dot"></span>已识别标准格式，开始分析...</span>';
       runAnalysisOnDir(analysisQuery, uploadDir, projectName, statusDiv);
       return;
@@ -4898,10 +4928,10 @@ async function startAnalysis() {
     if (preview) {
       statusDiv.dataset.ingestPending = '1';
       statusDiv.innerHTML = '<span class="status status-waiting"><span class="status-dot"></span>等待确认数据映射...</span>';
-      showIngestModal(preview, { uploadDir: uploadDir, projectName: projectName, analysisQuery: analysisQuery, statusDiv: statusDiv });
+      showIngestModal(preview, { uploadDir, projectName, analysisQuery, statusDiv, files: filesToUpload, goal });
       return;
     }
-    runAnalysisOnDir(analysisQuery, uploadDir, projectName, statusDiv);
+    throw new Error(ingestT('无法完成来源检查，请重试。', 'Source review is unavailable. Please retry.'));
 
   } catch (error) {
     console.error('Analysis error:', error);
@@ -4916,7 +4946,7 @@ async function startAnalysis() {
   }
 }
 // 中文维护说明：执行 runAnalysisOnDir；输入参数：analysisQuery, inputDir, projectName, statusDiv；交互行为见下方实现。
-function runAnalysisOnDir(analysisQuery, inputDir, projectName, statusDiv) {
+function runAnalysisOnDir(analysisQuery, inputDir, projectName, statusDiv, goal = '') {
   const prevLatest = (state.projects && state.projects[0] && state.projects[0].project_id) || null;
   statusDiv.innerHTML = '<span class="status status-running"><span class="status-dot"></span>分析中（预计 3-6 分钟）...</span>';
   navigateTo('pipeline');
@@ -4937,7 +4967,7 @@ function runAnalysisOnDir(analysisQuery, inputDir, projectName, statusDiv) {
   fetch('/api/analyze', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: analysisQuery, input_dir: inputDir, project_name: projectName })
+    body: JSON.stringify({ query: analysisQuery, input_dir: inputDir, project_name: projectName, goal })
   }).then(async analyzeResponse => {
     clearInterval(pollTimer);
     if (!analyzeResponse.ok) {
@@ -4998,6 +5028,241 @@ const INGEST_STEP_LABELS = {
 };
 
 function ingestT(zh, en) { return cfgText(zh, en); }
+
+const INGEST_GOALS = {
+  browse: ['浏览结果', 'Browse results'],
+  differential: ['差异筛选', 'Differential filtering'],
+  sample_psi: ['样本 PSI 图', 'Sample PSI'],
+  enrichment: ['基因富集', 'Gene enrichment'],
+  candidate_peptides: ['候选肽与 HLA', 'Candidate peptides and HLA'],
+  direct_peptide: ['直接肽预测', 'Direct peptide prediction']
+};
+const INGEST_SOURCES = { rmats: 'rMATS', suppa2: 'SUPPA2', majiq: 'MAJIQ / VOILA',
+  leafcutter: 'LeafCutter', bgi: 'BGI rMATS', standard: 'AS_event_master' };
+const INGEST_MESSAGES_ZH = {
+  raw_preview: '可以按源格式浏览表头和抽样记录。',
+  source_analysis: '可按该来源的原始统计量运行分析并下载结果。',
+  analysis_adapter_unvalidated: '该来源的下游分析尚待验证，可查看原始结果。',
+  readable_export_required: '请提供包含所需字段和记录 ID 的可读结果表。',
+  legacy_preview: '检查事件记录或逐样本 PSI。',
+  differential_statistics: '差异筛选需要 ΔPSI 和 FDR。rMATS 还需提供对应的样本分组。',
+  sample_metadata: '样本图需要逐样本 PSI 和已确认的样本分组。',
+  enrichment_context: '富集需要差异事件、匹配的基因注释和已确认的背景集。',
+  reference_confirmation: '使用现有候选肽流程，并核对基因组、注释版本或事件与 CDS 对照表。',
+  confirm_source: '请确认查看的来源。开始原有分析时，请将对应输入放到单独目录。',
+  validated_input_required: '请提供包含所选来源必需字段和记录的结果表。',
+  mixed_sources: '检测到多个来源，请选择要查看的来源。',
+  mixed_sources_selected: '目录中包含多个来源，当前预览使用已选来源。',
+  invalid_or_missing_ids: '抽样记录缺少 ID，或 ID 格式与该来源不符。',
+  duplicate_ids: '抽样记录中存在重复 ID。',
+  row_width: '记录列数与表头不一致。',
+  invalid_metric: 'PSI、ΔPSI 或 p-val 超出预期范围。',
+  invalid_voila_vector: 'VOILA 统计值超出范围，或统计值数量与该记录的连接数不一致。',
+  suppa_dpsi: '请补充 .dpsi 比较结果和上游运行参数。',
+  suppa_psi: '请补充逐样本 .psi 和样本分组表。',
+  suppa_ioe: '请补充匹配的 .ioe 基因映射与富集背景。',
+  voila_dpsi: '请导出含比较组和概率阈值信息的 VOILA ΔPSI TSV。',
+  voila_sample_psi: '请提供逐实验 PSI 和分组信息。',
+  leaf_cluster: '请补充 cluster 层显著性检验结果。',
+  leaf_effects: '请补充匹配的内含子效应表及比较组顺序。',
+  leaf_counts: '请补充逐样本内含子计数和样本分组表。',
+  leaf_genes: '请提供经验证的 cluster 到基因映射与富集背景。',
+  event_ids_unmatched: '部分抽样事件在提供的 IOE 中找不到。',
+  cluster_ids_unmatched: '部分抽样内含子缺少对应的 cluster 检验结果。',
+  sample_groups_missing: '请补充包含 sample_id 与 group 的样本表。',
+  sample_ids_unmatched: '部分矩阵列没有匹配的样本分组。'
+};
+
+function ingestSourceMessage(info) {
+  return ingestEsc(ingestT(INGEST_MESSAGES_ZH[info.code] || info.message, info.message));
+}
+
+function ingestGoalLabel(goal) {
+  return INGEST_GOALS[goal] ? ingestT(...INGEST_GOALS[goal]) : String(goal || '');
+}
+
+function ingestCanAnalyze(data, context) {
+  return !context.goal || (['differential', 'sample_psi'].includes(context.goal) &&
+    data.capabilities?.[context.goal]?.status === 'available');
+}
+
+function sourceAnalysisGoal(data) {
+  if (!(data.source_id && ['suppa2', 'leafcutter', 'majiq'].includes(data.source_id))) return '';
+  const allowed = data.goal === 'browse' ? ['differential', 'sample_psi'] : [data.goal];
+  return allowed.find(goal => ['differential', 'sample_psi'].includes(goal)
+    && data.capabilities?.[goal]?.status === 'available') || '';
+}
+
+async function runSourceAnalysis(goal) {
+  const review = ingestState;
+  review.applying = true;
+  const confirmBtn = document.getElementById('ingest-confirm');
+  const errorDiv = document.getElementById('ingest-error');
+  confirmBtn.disabled = true;
+  confirmBtn.textContent = ingestT('正在分析…', 'Running analysis…');
+  errorDiv.textContent = '';
+  try {
+    const projectNameInput = document.getElementById('project-name');
+    const queryInput = document.getElementById('analysis-query');
+    const projectName = (projectNameInput && projectNameInput.value.trim())
+      || (review.context && review.context.projectName) || '';
+    const queryText = (queryInput && queryInput.value.trim()) || ingestGoalLabel(goal);
+    const response = await fetch('/api/analyze', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input_dir: review.context.uploadDir,
+        source_id: review.data.source_id,
+        goal,
+        project_name: projectName,
+        query: queryText
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || 'HTTP ' + response.status);
+    if (result && result.project_id) {
+      state.currentProject = result.project_id;
+      localStorage.setItem('epitoperank.currentProject', state.currentProject);
+      const badge = document.getElementById('current-project');
+      if (badge) badge.textContent = state.currentProject;
+      loadPipeline();
+      loadDashboard();
+    }
+    const base = '/api/splicing/source-results/' + encodeURIComponent(result.run_id) + '/';
+    const details = result.files.filter(file => file.summaries.length).map(file =>
+      '<li><strong>' + ingestEsc(file.file) + '</strong><ul>' + file.summaries.map(summary =>
+        '<li>' + ingestEsc([summary.comparison, summary.metric].filter(Boolean).join(' · ')) +
+        ' · ' + ingestT('保留 ', 'Selected ') + ingestEsc(summary.selected + ' / ' + summary.tested) + '</li>'
+      ).join('') + '</ul></li>').join('');
+    const columns = Object.keys(result.rows[0] || {});
+    const table = columns.length ? '<div class="ingest-preview-table" tabindex="0"><table style="width:max-content;white-space:nowrap"><thead><tr>' +
+      columns.map(key => '<th scope="col">' + ingestEsc(key) + '</th>').join('') + '</tr></thead><tbody>' +
+      result.rows.map(row => '<tr>' + columns.map(key => '<td>' + ingestEsc(row[key]) + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table></div>' : '<p>' + ingestT('当前阈值下没有符合条件的记录。', 'No records met the thresholds.') + '</p>';
+    const workspaceActions = result.project_id ? (
+      '<button type="button" class="btn btn-primary" data-view="visualization" onclick="closeIngestModal();navigateTo(this.dataset.view)">' +
+      ingestT('查看可视化图表', 'Open Visualizations') + '</button>' +
+      '<button type="button" class="btn btn-secondary" data-view="report" onclick="closeIngestModal();navigateTo(this.dataset.view)">' +
+      ingestT('完整分析报告', 'Full Report') + '</button>' +
+      '<button type="button" class="btn btn-secondary" data-view="explorer" onclick="closeIngestModal();navigateTo(this.dataset.view)">' +
+      ingestT('浏览剪接事件', 'Browse Events') + '</button>' +
+      '<button type="button" class="btn btn-secondary" onclick="closeIngestModal();openProjectDetail()">' +
+      ingestT('项目详情', 'Project Detail') + '</button>'
+    ) : '';
+    document.getElementById('ingest-body').innerHTML =
+      '<section class="ingest-source-review"><div class="ingest-source-options">' +
+      workspaceActions +
+      '<a class="btn btn-secondary" href="' + base + 'results.tsv">' + ingestT('下载结果 TSV', 'Download results TSV') + '</a>' +
+      '<a class="btn btn-secondary" href="' + base + 'report.html" target="_blank" rel="noopener">' +
+      ingestT('原始统计报告', 'Source report') + '</a></div>' + (details ? '<ul>' + details + '</ul>' : '') + table + '</section>';
+    document.getElementById('ingest-title').textContent = ingestGoalLabel(goal);
+    document.getElementById('ingest-sub').textContent = result.project_id
+      ? ingestT('分析完成，已同步至项目工作台（' + result.project_id + '），可直接使用可视化图表、分析报告与项目详情。',
+          'Analysis complete and saved to workspace (' + result.project_id + ').')
+      : ingestT('分析完成。', 'Analysis complete.');
+    confirmBtn.hidden = true;
+    document.getElementById('ingest-body').querySelector('button, a')?.focus();
+  } catch (error) {
+    errorDiv.textContent = error.message;
+    confirmBtn.disabled = false;
+    confirmBtn.textContent = ingestT('运行分析', 'Run analysis');
+  } finally {
+    review.applying = false;
+  }
+}
+
+function ingestSourceReview(data) {
+  const candidates = data.source_candidates || [];
+  const goal = data.goal || 'browse';
+  const statuses = {
+    available: ['可用', 'Available'], needs_input: ['条件不足', 'Needs input'],
+    needs_confirmation: ['待确认', 'Needs confirmation'], unsupported: ['尚未支持', 'Unsupported']
+  };
+  const candidateOptions = candidates.map(candidate =>
+    '<option value="' + ingestEsc(candidate.source_id) + '"' +
+    (data.provenance?.requested_source === candidate.source_id ? ' selected' : '') + '>' +
+    ingestEsc(INGEST_SOURCES[candidate.source_id] || candidate.source_id) + '</option>').join('');
+  const goalOptions = Object.keys(INGEST_GOALS).filter(key => key !== 'direct_peptide').map(key =>
+    '<option value="' + key + '"' + (key === goal ? ' selected' : '') + '>' +
+    ingestEsc(ingestGoalLabel(key)) + '</option>').join('');
+  const capabilities = Object.entries(data.capabilities || {}).filter(([key]) => key !== 'direct_peptide');
+  capabilities.sort(([a], [b]) => Number(b === goal) - Number(a === goal));
+  const files = candidates.flatMap(candidate => [
+    ...candidate.files.map(file => '<li><strong>' + ingestEsc(INGEST_SOURCES[candidate.source_id] || candidate.source_id) +
+      '</strong> · <code>' + ingestEsc(file.file) + '</code> · ' + ingestEsc(file.evidence) +
+      (file.declared_version ? ' · ' + ingestEsc(file.declared_version) : '') +
+      (file.comparisons?.length ? ' · ' + ingestEsc(file.comparisons.join(', ')) : '') +
+      (file.statistic ? ' · ' + ingestEsc(file.statistic) : '') + '</li>'),
+    ...candidate.unverified_files.map(file => '<li><code>' + ingestEsc(file) + '</code> · ' +
+      ingestEsc(ingestT('格式待确认', 'Format unverified')) + '</li>')
+  ]);
+  const findings = (data.missing_inputs || []).filter(item => !item.goal || item.goal === goal);
+  const tables = Object.entries(data.source_tables || {}).map(([file, table]) =>
+    '<details><summary>' + ingestEsc(file) + '</summary><div class="ingest-preview-table" tabindex="0">' +
+    '<table><thead><tr>' + table.headers.map(cell => '<th scope="col">' + ingestEsc(cell) + '</th>').join('') +
+    '</tr></thead><tbody>' + table.rows.map(row =>
+      '<tr>' + row.map(cell => '<td>' + ingestEsc(cell === '' ? '—' : cell) + '</td>').join('') + '</tr>'
+    ).join('') + '</tbody></table></div></details>');
+  return '<section class="ingest-source-review">' +
+    '<div class="ingest-source-options"><label>' + ingestT('来源', 'Source') +
+    '<select id="ingest-source-select"><option value="">' + ingestT('自动识别', 'Auto-detect') +
+    '</option>' + candidateOptions + '</select></label><label>' + ingestT('分析目标', 'Goal') +
+    '<select id="ingest-goal-select">' + goalOptions + '</select></label>' +
+    '<button type="button" class="btn btn-secondary" onclick="recheckIngest()">' +
+    ingestT('重新检查', 'Recheck') + '</button>' +
+    '<label>' + ingestT('补充文件', 'Add files') +
+    '<input type="file" multiple onchange="recheckIngest(this.files)" aria-label="' +
+    ingestT('补充文件', 'Add files') + '"></label></div>' +
+    (files.length ? '<ul>' + files.join('') + '</ul>' : '') +
+    (goal === 'browse' ? tables.join('') : '') +
+    (capabilities.length ? '<ul>' + capabilities.map(([key, info]) => '<li><strong>' + ingestGoalLabel(key) +
+      ' · ' + (statuses[info.status] ? ingestT(...statuses[info.status]) : ingestEsc(info.status)) + '</strong>' +
+      (key === goal || info.code !== 'analysis_adapter_unvalidated' ? ' · ' + ingestSourceMessage(info) : '') +
+      '</li>').join('') + '</ul>' : '') +
+    (findings.length ? '<ul>' + findings.map(item => '<li>' +
+      (item.file ? '<code>' + ingestEsc(item.file) + '</code> · ' : '') + ingestSourceMessage(item) + '</li>').join('') + '</ul>' : '') +
+    (goal !== 'browse' ? tables.join('') : '') + '</section>';
+}
+
+async function recheckIngest(additions) {
+  if (!ingestState || ingestState.applying) return;
+  const review = ingestState;
+  const context = review.context;
+  const errorBox = document.getElementById('ingest-error');
+  const source = document.getElementById('ingest-source-select').value;
+  const goal = document.getElementById('ingest-goal-select').value;
+  const controls = document.querySelectorAll('.ingest-source-options button, .ingest-source-options select, .ingest-source-options input, #ingest-confirm');
+  const previousDisabled = Array.from(controls, control => control.disabled);
+  review.applying = true;
+  controls.forEach(control => { control.disabled = true; });
+  errorBox.textContent = ingestT('检查中…', 'Checking…');
+  let updated = false;
+  try {
+    let uploadDir = context.uploadDir;
+    let files = context.files || [];
+    if (additions?.length) {
+      const byName = new Map([...files, ...additions].map(file => [file.name.toLowerCase(), file]));
+      files = [...byName.values()];
+      const form = new FormData();
+      files.forEach(file => form.append('files', file, file.name));
+      const upload = await fetch('/api/upload', { method: 'POST', body: form });
+      if (!upload.ok) throw new Error(ingestT('补充文件上传失败。', 'Could not upload the additional files.'));
+      uploadDir = (await upload.json()).upload_dir;
+    }
+    const response = await fetch('/api/ingest/preview', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ input_dir: uploadDir, goal, source_id: source, use_llm: false })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'HTTP ' + response.status);
+    showIngestModal(data, { ...context, uploadDir, files, goal });
+    updated = true;
+  } catch (error) {
+    errorBox.textContent = error.message;
+  } finally {
+    review.applying = false;
+    if (!updated) controls.forEach((control, index) => { control.disabled = previousDisabled[index]; });
+  }
+}
 
 // 中文备注：对数据接入预览弹窗中的文本进行 HTML 转义。
 function ingestEsc(value) {
@@ -5093,6 +5358,7 @@ function renderIngestModal() {
   const bgi = data.status === 'bgi_single_sample';
   const unmappable = data.status === 'unmappable';
   const expressionOnly = data.detected_format === 'expression_quantification' || data.detected_format === 'transcript_quantification';
+  const sourceOnly = data.status === 'source_review' || !ingestCanAnalyze(data, ingestState.context);
 
   const title = document.getElementById('ingest-title');
   const sub = document.getElementById('ingest-sub');
@@ -5111,7 +5377,20 @@ function renderIngestModal() {
   if (sub) sub.textContent = subText;
   if (errorDiv) errorDiv.textContent = '';
 
+  const externalGoal = sourceAnalysisGoal(data);
+  confirmBtn.hidden = sourceOnly && !externalGoal;
+  if (sourceOnly) {
+    if (sub) sub.textContent = ingestT('查看来源证据、原始记录和目标所需材料。', 'Review source evidence, original records and requirements.');
+    if (cancelBtn) cancelBtn.textContent = ingestT('关闭', 'Close');
+    confirmBtn.disabled = !externalGoal;
+    if (externalGoal) confirmBtn.textContent = ingestT('运行分析', 'Run analysis');
+    body.innerHTML = ingestSourceReview(data);
+    body.querySelector('select')?.focus();
+    return;
+  }
+
   const html = [];
+  if (data.capabilities) html.push(ingestSourceReview(data));
   const steps = ingestTraceSteps(data.agent_trace);
   if (steps.length) {
     html.push('<div class="ingest-trace">' + steps.map(function (step) {
@@ -5319,6 +5598,12 @@ async function confirmIngest() {
   if (!ingestState || ingestState.applying) return;
   const data = ingestState.data || {};
   const ctx = ingestState.context || {};
+  const externalGoal = sourceAnalysisGoal(data);
+  if (externalGoal) {
+    await runSourceAnalysis(externalGoal);
+    return;
+  }
+  if (data.status === 'source_review' || !ingestCanAnalyze(data, ctx)) return;
   const errorDiv = document.getElementById('ingest-error');
   const confirmBtn = document.getElementById('ingest-confirm');
   if (errorDiv) errorDiv.textContent = '';
@@ -5349,7 +5634,7 @@ async function confirmIngest() {
       if (errorDiv) errorDiv.textContent = ingestT('请为每个样本选择分组，并确保两组都有样本。', 'Assign every sample and include both groups.');
       return;
     }
-    if (!sampleIds.length) { closeIngestModal(); runAnalysisOnDir(ctx.analysisQuery, ctx.uploadDir, ctx.projectName, ctx.statusDiv); return; }
+    if (!sampleIds.length) { closeIngestModal(); runAnalysisOnDir(ctx.analysisQuery, ctx.uploadDir, ctx.projectName, ctx.statusDiv, ctx.goal); return; }
     ingestState.applying = true;
     if (confirmBtn) confirmBtn.disabled = true;
     try {
@@ -5358,7 +5643,7 @@ async function confirmIngest() {
       if (!response.ok) throw new Error(result.detail || 'HTTP ' + response.status);
       ingestState.applying = false;
       closeIngestModal();
-      runAnalysisOnDir(ctx.analysisQuery, result.path, ctx.projectName, ctx.statusDiv);
+      runAnalysisOnDir(ctx.analysisQuery, result.path, ctx.projectName, ctx.statusDiv, ctx.goal);
     } catch (error) {
       ingestState.applying = false;
       if (errorDiv) errorDiv.textContent = error.message;
@@ -5420,7 +5705,7 @@ async function confirmIngest() {
     ingestState.applying = false;
     closeIngestModal();
     statusDiv.innerHTML = '<span class="status status-running"><span class="status-dot"></span>标准化完成，开始分析...</span>';
-    runAnalysisOnDir(ctx.analysisQuery, result.path, ctx.projectName, statusDiv);
+    runAnalysisOnDir(ctx.analysisQuery, result.path, ctx.projectName, statusDiv, ctx.goal);
   } catch (error) {
     ingestState.applying = false;
     if (errorDiv) errorDiv.textContent = ingestT('标准化失败：', 'Standardization failed: ') + error.message;
@@ -6430,6 +6715,21 @@ document.addEventListener('DOMContentLoaded', () => {
     "准备候选肽": "Prepare candidate peptides",
     "准备数据": "Prepare data",
     "分析流程": "Analysis pipeline",
+    "可变剪接分析": "Alternative splicing analysis",
+    "可变剪接分析 (Alt+2)": "Alternative splicing analysis (Alt+2)",
+    "剪接分析与候选肽筛选": "Splicing analysis and peptide screening",
+    "本地分析与 ESM-2 评分": "Local analysis and ESM-2 scoring",
+    "分析服务就绪": "Analysis service ready",
+    "上传剪接结果，识别数据来源，查看差异事件、样本汇总和分析报告。": "Upload splicing results to identify their source, screen differential events, and view sample summaries and reports.",
+    "选择剪接结果表或数据目录": "Choose a splicing result table or data folder",
+    "检查并分析": "Review and analyze",
+    "核对来源与样本信息，选择分析目标": "Verify the source and sample information and choose an analysis goal",
+    "查看结果": "View results",
+    "浏览筛选结果并下载报告": "Browse filtered results and download reports",
+    "输入数据目录，例如 E:/splicing_data/comparison": "Enter a data folder, e.g. E:/splicing_data/comparison",
+    "配置可选的大模型解读服务，查看分析与 ESM-2 评分状态。": "Configure optional AI interpretation and check analysis and ESM-2 scoring status.",
+    "大模型用于报告解读。本地剪接分析和 ESM-2 排序可独立运行。密钥保存在本机。": "The language model interprets reports. Local splicing analysis and ESM-2 ranking run independently. Keys are stored locally.",
+    "可对候选肽进行 ESM-2 免疫原性评分，并结合 IEDB NetMHCpan-4.1 的 HLA 结合预测进行排序。": "Score candidate peptides with ESM-2 and rank them alongside IEDB NetMHCpan-4.1 HLA binding predictions.",
     "分阶段证据审计": "Staged evidence audit",
     "删除项目": "Delete project",
     "剪接事件与候选肽分析": "Splicing events and candidate peptide analysis",

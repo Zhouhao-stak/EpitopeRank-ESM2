@@ -228,6 +228,7 @@ def plot_sample_composition(samples: Sequence[dict[str, Any]], output_dir: Path)
         groups[group] = groups.get(group, 0) + 1
         batches[batch] = batches.get(batch, 0) + 1
     if not groups:
+        axes[1].set_axis_off()
         return _placeholder(fig, axes[0], "No sample metadata", output_dir, "sample_composition")
     ax = axes[0]
     palette = [COLOR_DOWN, COLOR_UP, SERIES_DEEP[6], COLOR_HIGHLIGHT, SERIES[3]]

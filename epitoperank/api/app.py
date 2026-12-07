@@ -208,10 +208,14 @@ def _list_project_artifacts(folder: Path) -> list[dict[str, Any]]:
 
 def _require_local_client(request: Request) -> None:
     """校验请求是否来自本机回环地址，防止桌面/敏感接口在公网或反代场景被远程调用。"""
-    if request.headers.get("X-Forwarded-For") or request.headers.get("X-Real-IP"):
+    if (
+        request.headers.get("X-Forwarded-For")
+        or request.headers.get("X-Real-IP")
+        or request.headers.get("Forwarded")
+    ):
         raise HTTPException(status_code=403, detail="该接口仅允许本机直连访问")
     host = (request.client.host if request.client else "").strip().lower()
-    if host not in {"127.0.0.1", "::1", "localhost", "testclient"}:
+    if host not in {"127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost", "testclient"}:
         raise HTTPException(status_code=403, detail="该接口仅允许本机直连访问")
 
 
@@ -317,6 +321,7 @@ def create_app() -> FastAPI:
     except ValueError:
         configured_rate_limit = 0
     rate_state: dict[str, tuple[float, int]] = {}
+    rate_last_prune = 0.0
     rate_lock = threading.Lock()
 
     @app.get("/")
@@ -374,6 +379,16 @@ def create_app() -> FastAPI:
                 client_id = request.client.host if request.client else "unknown"
                 now = time.monotonic()
                 with rate_lock:
+                    nonlocal rate_last_prune
+                    if len(rate_state) > 1000 and (now - rate_last_prune >= 30.0 or len(rate_state) > 10000):
+                        rate_last_prune = now
+                        expired = [k for k, (ts, _) in rate_state.items() if now - ts >= 60]
+                        for k in expired:
+                            rate_state.pop(k, None)
+                        if len(rate_state) > 10000:
+                            oldest = sorted(rate_state.items(), key=lambda item: item[1][0])[: len(rate_state) - 5000]
+                            for k, _ in oldest:
+                                rate_state.pop(k, None)
                     window_start, count = rate_state.get(client_id, (now, 0))
                     if now - window_start >= 60:
                         window_start, count = now, 0
@@ -457,8 +472,8 @@ def create_app() -> FastAPI:
         return payload
 
     @app.post("/api/llm/config")
-    # 中文备注：HTTP 接口：POST /api/llm/config（参数：payload）
-    def llm_config(payload: dict[str, Any]) -> dict[str, Any]:
+    # 中文备注：HTTP 接口：POST /api/llm/config（参数：payload、request）
+    def llm_config(payload: dict[str, Any], request: Request) -> dict[str, Any]:
         """Save model credentials into the local ``.env`` file.
 
         Accepts ``{"values": {...}}`` or the flat form (``{"MODEL_API_KEY":
@@ -466,6 +481,7 @@ def create_app() -> FastAPI:
         ``{"preset": "deepseek-flash"}``. Secrets never leave this machine and
         only a masked copy is returned.
         """
+        _require_local_client(request)
         from epitoperank.llm.envfile import PRESETS, write_env_values
 
         updates: dict[str, str] = {}
@@ -486,6 +502,8 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=400, detail="no configuration values supplied")
         try:
             path, changed = write_env_values(updates)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
         except OSError as error:
             raise HTTPException(status_code=500, detail=f"cannot write .env: {error}") from error
         from epitoperank.llm.enrich import llm_status
@@ -512,8 +530,9 @@ def create_app() -> FastAPI:
         return info
 
     @app.post("/api/esm2/config")
-    def esm2_config_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
+    def esm2_config_endpoint(payload: dict[str, Any], request: Request) -> dict[str, Any]:
         """保存 ESM-2 服务地址与密钥到本地 .env 并立即实测连通性（无需重启）。"""
+        _require_local_client(request)
         from epitoperank.llm.envfile import write_env_values
         from epitoperank.peptide import esm2_client
 
@@ -529,6 +548,8 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=400, detail="请至少填写 ESM-2 服务地址或 API Key")
         try:
             path, changed = write_env_values(updates)
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail=str(error)) from error
         except OSError as error:
             raise HTTPException(status_code=500, detail=f"写入 .env 失败: {error}") from error
         esm2_client.clear_status_cache()
@@ -703,17 +724,69 @@ def create_app() -> FastAPI:
         请求需带 ``query`` 与存在的 ``input_dir``；``thresholds`` 里给出的阈值只对本次生效。
         """
         query = str(payload.get("query", "")).strip()
-        input_dir = str(payload.get("input_dir", "")).strip()
         if not query:
             raise HTTPException(status_code=400, detail="query is required")
-        if not input_dir or not Path(input_dir).exists():
-            raise HTTPException(status_code=400, detail=f"input_dir does not exist: {input_dir}")
+        input_dir = str(_ingest_input_dir(str(payload.get("input_dir", ""))))
 
         run_settings = _with_overrides(settings, payload.get("thresholds"))
         project_name = str(payload.get("project_name") or "").strip()[:120]
+        goal = str(payload.get("goal") or "")
         try:
+            from epitoperank.splicing.source_analysis import (
+                analyze_if_external,
+                materialize_external_project,
+            )
+
+            raw_min_prob = payload.get("min_probability")
+            external = analyze_if_external(
+                input_dir,
+                run_settings.paths.runtime_root / "source_analysis",
+                source_id=str(payload.get("source_id") or ""),
+                goal=goal or "differential",
+                min_delta=run_settings.analysis.delta_psi_threshold,
+                max_p=run_settings.analysis.fdr_threshold,
+                min_probability=0.95 if raw_min_prob is None else float(raw_min_prob),
+            )
+            if external is not None:
+                try:
+                    materialized = materialize_external_project(
+                        input_dir,
+                        external,
+                        run_settings,
+                        project_name=project_name,
+                        query=query,
+                    )
+                    if materialized:
+                        external.update(materialized)
+                        try:
+                            bundle = _export_project_bundle(
+                                run_settings,
+                                materialized["project_id"],
+                                materialized.get("project_name") or project_name,
+                                input_dir=input_dir,
+                            )
+                            if bundle:
+                                external["results_dir"] = bundle
+                        except Exception:  # noqa: BLE001 - publishing must never fail a run
+                            logger.warning(
+                                "Results bundle failed for external project %s",
+                                materialized.get("project_id"),
+                                exc_info=True,
+                            )
+                except Exception:  # noqa: BLE001 - never break source-native output
+                    logger.warning("Materializing external project failed", exc_info=True)
+                return external
+            if goal:
+                from epitoperank.data.ingestion import preview_ingestion
+
+                if goal not in {"differential", "sample_psi"}:
+                    raise ValueError(f"The analysis endpoint cannot execute the {goal} goal.")
+                preflight = preview_ingestion(input_dir, goal=goal, use_llm=False)
+                readiness = preflight["capabilities"][goal]
+                if readiness["status"] != "available":
+                    raise ValueError(readiness["message"])
             outcome = run_analysis(query, input_dir, settings=run_settings, project_name=project_name)
-        except ValueError as error:
+        except (ValueError, EOFError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         summary = outcome.summary()
         try:
@@ -727,8 +800,20 @@ def create_app() -> FastAPI:
             summary["results_dir"] = bundle
         return JSONResponse(summary)
 
+    @app.get("/api/splicing/source-results/{run_id}/{filename}")
+    def source_analysis_artifact(run_id: str, filename: str) -> FileResponse:
+        if (len(run_id) != 32 or any(c not in "0123456789abcdef" for c in run_id)
+                or filename not in {"results.tsv", "summary.json", "report.html"}):
+            raise HTTPException(status_code=404, detail="Source analysis result not found")
+        artifact = settings.paths.runtime_root / "source_analysis" / run_id / filename
+        if not artifact.is_file():
+            raise HTTPException(status_code=404, detail="Source analysis result not found")
+        if filename == "report.html":
+            return FileResponse(artifact, media_type="text/html")
+        return FileResponse(artifact, filename=filename)
+
     # 中文备注：Web 接口：辅助处理ingest输入目录（参数：raw）
-    def _ingest_input_dir(raw: str) -> Path:
+    def _ingest_input_dir(raw: str, *, allow_file: bool = False) -> Path:
         """Resolve an ingestion directory and keep model exposure local.
 
         The UI always uploads into the runtime directory; this guard stops a
@@ -739,16 +824,22 @@ def create_app() -> FastAPI:
         if not value:
             raise HTTPException(status_code=400, detail="input_dir is required")
         path = Path(value).expanduser().resolve()
-        if not path.is_dir():
-            raise HTTPException(status_code=400, detail=f"input_dir does not exist: {path}")
-        if os.getenv("EPITOPERANK_INGEST_ALLOW_EXTERNAL", "").strip().lower() in {"1", "true", "yes"}:
-            return path
-        roots = [settings.paths.runtime_root.resolve(), Path.cwd().resolve()]
-        if not any(path == root or root in path.parents for root in roots):
-            raise HTTPException(
-                status_code=400,
-                detail="input_dir must be inside the runtime or working directory for ingestion",
-            )
+        allow_external = os.getenv("EPITOPERANK_INGEST_ALLOW_EXTERNAL", "").strip().lower() in {"1", "true", "yes"}
+        if not allow_external:
+            from epitoperank.config import PROJECT_ROOT
+
+            roots = [
+                settings.paths.runtime_root.resolve(),
+                (PROJECT_ROOT / "examples").resolve(),
+                (Path.cwd() / "examples").resolve(),
+            ]
+            if not any(path == root or root in path.parents for root in roots):
+                raise HTTPException(
+                    status_code=400,
+                    detail="input_dir must be inside the runtime or examples directory for ingestion",
+                )
+        if not path.is_dir() and not (allow_file and path.is_file()):
+            raise HTTPException(status_code=400, detail="input_dir does not exist")
         return path
 
     @app.post("/api/ingest/preview")
@@ -757,16 +848,25 @@ def create_app() -> FastAPI:
         """Profile messy input and propose a reviewed mapping (no files written)."""
         from epitoperank.data.ingestion import preview_ingestion
 
-        directory = _ingest_input_dir(str(payload.get("input_dir", "")))
+        goal = str(payload.get("goal") or "")
+        source_id = str(payload.get("source_id") or "")
+        input_file = str(payload.get("input_file") or "")
         try:
-            return preview_ingestion(
-                directory,
-                settings=_fresh_settings(),
-                use_llm=bool(payload.get("use_llm", True)),
+            path = "" if goal == "direct_peptide" else _ingest_input_dir(
+                input_file or str(payload.get("input_dir", "")), allow_file=bool(input_file)
             )
+            return preview_ingestion(
+                path,
+                settings=_fresh_settings(),
+                use_llm=bool(payload.get("use_llm", not (goal or source_id))),
+                goal=goal,
+                source_id=source_id,
+            )
+        except HTTPException:
+            raise
         except FileNotFoundError as error:
             raise HTTPException(status_code=404, detail=str(error)) from error
-        except ValueError as error:
+        except (ValueError, EOFError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         except Exception as error:  # noqa: BLE001 - surface a useful 500
             logger.exception("Ingestion preview failed")
@@ -1111,11 +1211,16 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=400, detail="请选择一个文件")
         if Path(name).suffix.lower() not in CDS_TABLE_SUFFIXES:
             raise HTTPException(status_code=422, detail="编码序列表只支持 TSV、CSV 或 TXT 文本文件（Excel 请另存为 CSV）")
-        content = await file.read()
+        chunks: list[bytes] = []
+        total_read = 0
+        while chunk := await file.read(64 * 1024):
+            total_read += len(chunk)
+            if total_read > CDS_TABLE_MAX_BYTES:
+                raise HTTPException(status_code=413, detail=f"{name} 超过 {CDS_TABLE_MAX_BYTES // (1024 * 1024)} MB 上限")
+            chunks.append(chunk)
+        content = b"".join(chunks)
         if not content:
             raise HTTPException(status_code=422, detail=f"{name} 是空文件")
-        if len(content) > CDS_TABLE_MAX_BYTES:
-            raise HTTPException(status_code=413, detail=f"{name} 超过 {CDS_TABLE_MAX_BYTES // (1024 * 1024)} MB 上限")
         target = directory / name
         target.write_bytes(content)
         info = inspect_cds_table(target)
@@ -1141,6 +1246,7 @@ def create_app() -> FastAPI:
         """
         from epitoperank.splicing.orf_builder import (
             LocalReference, build_orf_table, choose_reference_provider)
+        from epitoperank.splicing.parsers.rmats import is_rmats_directory
 
         project_id = str(payload.get('project_id') or '').strip()
         if project_id:
@@ -1148,6 +1254,8 @@ def create_app() -> FastAPI:
         else:
             directory = _ingest_input_dir(str(payload.get('input_dir', '')))
             roots = [directory]
+        if not is_rmats_directory(directory):
+            raise HTTPException(status_code=422, detail="ORF reconstruction requires original rMATS event tables.")
         source = str(payload.get('source') or 'auto').strip().lower()
         if source == 'local' or (source == 'auto' and payload.get('gtf') and payload.get('fasta')):
             # 中文备注：Web 接口：辅助处理参考表（参数：value）
@@ -1156,8 +1264,12 @@ def create_app() -> FastAPI:
                 if not raw:
                     raise HTTPException(status_code=422, detail='本地参考源需要 GTF 与 FASTA 路径')
                 path = Path(raw).expanduser().resolve()
-                allowed = [r.resolve() for r in roots] + [settings.paths.runtime_root.resolve(),
-                                                          Path.cwd().resolve()]
+                from epitoperank.config import PROJECT_ROOT
+
+                allowed = [r.resolve() for r in roots] + [
+                    settings.paths.runtime_root.resolve(),
+                    (PROJECT_ROOT / "examples").resolve(),
+                ]
                 if not path.is_file() or not any(
                         path == root or root in path.parents for root in allowed):
                     raise HTTPException(status_code=422, detail=f'参考文件不在允许目录内：{raw}')
@@ -1208,7 +1320,7 @@ def create_app() -> FastAPI:
         except (ValueError, OSError, RuntimeError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         return {
-            'ok': True, 'output': str(output), 'output_name': name,
+            'ok': bool(manifest['written']), 'output': str(output), 'output_name': name,
             'reference': manifest['reference'], 'event_count': manifest['event_count'],
             'written': manifest['written'], 'skipped': manifest['skipped'],
             'genome_build': manifest['genome_build'],
@@ -1878,11 +1990,19 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=400, detail="No files provided")
         
         try:
+            max_file_mb = max(1, int(os.getenv("EPITOPERANK_MAX_UPLOAD_MB", "512")))
+        except ValueError:
+            max_file_mb = 512
+        max_file_bytes = max_file_mb * 1024 * 1024
+        max_total_bytes = max_file_bytes * 2
+        staging: Path | None = None
+        try:
             staging = Path(tempfile.mkdtemp(prefix="epitoperank_upload_", dir=str(settings.paths.runtime_root)))
             logger.info(f"Created staging directory: {staging}")
             
             uploaded_files = []
             seen_names: set[str] = set()
+            total_bytes = 0
             for idx, upload in enumerate(files):
                 if not upload.filename:
                     logger.warning(f"File {idx} has no filename, skipping")
@@ -1898,8 +2018,19 @@ def create_app() -> FastAPI:
                 with destination.open("wb") as handle:
                     size = 0
                     while chunk := await upload.read(1024 * 1024):
-                        handle.write(chunk)
                         size += len(chunk)
+                        total_bytes += len(chunk)
+                        if size > max_file_bytes:
+                            raise HTTPException(
+                                status_code=413,
+                                detail=f"Uploaded file exceeds per-file size limit ({max_file_mb} MB)",
+                            )
+                        if total_bytes > max_total_bytes:
+                            raise HTTPException(
+                                status_code=413,
+                                detail=f"Total upload exceeds size limit ({max_file_mb * 2} MB)",
+                            )
+                        handle.write(chunk)
                     logger.info(f"Saved {size} bytes to {destination}")
                 
                 uploaded_files.append(upload.filename)
@@ -1908,8 +2039,12 @@ def create_app() -> FastAPI:
             return {"upload_dir": str(staging), "files": uploaded_files}
             
         except HTTPException:
+            if staging is not None:
+                shutil.rmtree(staging, ignore_errors=True)
             raise
         except Exception as e:
+            if staging is not None:
+                shutil.rmtree(staging, ignore_errors=True)
             logger.error(f"Upload failed: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail=f"Upload failed: {str(e)}") from e
     

@@ -642,6 +642,8 @@ def _select_events(input_dir: Path, *, event_ids: list[str] | None,
                    fdr_max: float, min_abs_dpsi: float, max_events: int) -> list[dict[str, Any]]:
     """从原始 rMATS 表筛选显著事件，返回带完整坐标与来源信息的记录。"""
     tables = discover_rmats_tables(input_dir, max_depth=2)
+    if not tables:
+        raise ValueError("ORF reconstruction requires original rMATS event tables. No supported rMATS tables were found.")
     wanted = set(event_ids or [])
     found: list[dict[str, Any]] = []
     for event_type, table in tables.items():
@@ -994,11 +996,13 @@ def build_orf_table(input_dir: Path, output: Path, *, provider: ReferenceProvide
                     time_budget: float = 180.0,
                     progress_cb: Callable[[int, int, str], None] | None = None) -> dict[str, Any]:
     """从 rMATS 表重建 CDS 对照表，并返回可审计的构建摘要。"""
-    if provider is None:
-        provider = choose_reference_provider()
     input_dir, output = Path(input_dir), Path(output)
     events = _select_events(input_dir, event_ids=event_ids, fdr_max=fdr_max,
                             min_abs_dpsi=min_abs_dpsi, max_events=max_events)
+    if not events:
+        raise ValueError("No rMATS events matched the selected event IDs and ORF thresholds.")
+    if provider is None:
+        provider = choose_reference_provider()
     rows, skipped = [], []
     started = time.monotonic()
     total = len(events)

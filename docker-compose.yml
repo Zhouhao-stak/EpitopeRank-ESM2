@@ -9,7 +9,7 @@ services:
     container_name: epitoperank
     restart: unless-stopped
     ports:
-      - "8800:8800"  # API server + web UI (served at /)
+      - "127.0.0.1:8800:8800"  # Bind loopback by default; front with Nginx/reverse proxy for public access
     volumes:
       # Persist analysis data and databases
       - epitoperank-data:/data
@@ -22,9 +22,11 @@ services:
       - MODEL_API_KEY=${MODEL_API_KEY:-}
       - MODEL_THINKING=auto
       - MODEL_REASONING_EFFORT=max
-      # Runtime settings
+      # Runtime & security settings (set EPITOPERANK_API_KEY when exposing via reverse proxy)
       - EPITOPERANK_RUNTIME_ROOT=/data/runtime
+      - EPITOPERANK_RESULTS_ROOT=/data/results
       - EPITOPERANK_ENABLE_PUBMED=true
+      - EPITOPERANK_API_KEY=${EPITOPERANK_API_KEY:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8800/api/health')"]
       interval: 30s

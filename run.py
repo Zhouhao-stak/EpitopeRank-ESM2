@@ -45,8 +45,21 @@ def _cmd_analyze(args: argparse.Namespace) -> int:
     from epitoperank.config import load_prepared_settings, load_settings
     from epitoperank.llm.client import describe_llm_mode
     from epitoperank.pipeline import run_analysis
+    from epitoperank.splicing.source_analysis import analyze_if_external
 
     settings, _warnings = load_prepared_settings(args.config)
+    try:
+        external = analyze_if_external(args.input, args.out or settings.paths.runtime_root / "source_analysis",
+                                       source_id=args.source, goal=args.goal,
+                                       min_delta=settings.analysis.delta_psi_threshold,
+                                       max_p=settings.analysis.fdr_threshold,
+                                       min_probability=args.min_probability)
+    except ValueError as error:
+        print(f"[epitoperank] {error}", file=sys.stderr)
+        return 2
+    if external is not None:
+        print(json.dumps(external, ensure_ascii=True, indent=2))
+        return 0
     agent_block = settings.agent
     if args.agent_mode:
         agent_block = dataclasses.replace(agent_block, mode=args.agent_mode)
@@ -332,13 +345,41 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
 
 # 中文备注：run.py：构建parser（参数：无）
+def _cmd_inspect(args: argparse.Namespace) -> int:
+    import json
+
+    from epitoperank.data.ingestion import preview_ingestion
+
+    if not args.input and args.goal != "direct_peptide":
+        raise SystemExit("inspect requires an input file or directory for this goal")
+    try:
+        result = preview_ingestion(args.input or "", goal=args.goal, source_id=args.source, use_llm=False)
+    except (FileNotFoundError, ValueError) as error:
+        raise SystemExit(str(error)) from error
+    print(json.dumps(result, ensure_ascii=True, indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
+    from epitoperank.splicing.parsers.sources import DETECTORS, GOALS
+
     parser = argparse.ArgumentParser(prog="epitoperank", description="EpitopeRank CLI")
     parser.add_argument("--config", default=None, help="Path to config.yaml")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     analyze = subparsers.add_parser("analyze", help="Run a full analysis")
+    inspect = subparsers.add_parser("inspect", help="Check splicing source and goal readiness offline")
+    inspect.add_argument("input", nargs="?", help="Result file or directory")
+    inspect.add_argument("--goal", choices=GOALS, default="browse")
+    inspect.add_argument("--source", choices=[*DETECTORS, "standard", "bgi"], default="")
+    inspect.set_defaults(func=_cmd_inspect)
     analyze.add_argument("--input", required=True, help="Input file or directory")
+    analyze.add_argument("--source", choices=("suppa2", "leafcutter", "majiq"), default="",
+                         help="Select an external splicing source when the folder contains multiple sources")
+    analyze.add_argument("--goal", choices=("differential", "sample_psi"), default="differential",
+                         help="Goal used for external splicing sources")
+    analyze.add_argument("--min-probability", type=float, default=0.95,
+                         help="Minimum posterior probability for VOILA ΔPSI")
     analyze.add_argument("--query", required=True, help="Natural-language analysis goal")
     analyze.add_argument("--project-id", default=None, help="Reuse a project id")
     analyze.add_argument(

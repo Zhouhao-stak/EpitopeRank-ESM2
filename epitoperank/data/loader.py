@@ -23,11 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
-from epitoperank.splicing.parsers import (
-    is_rmats_directory,
-    parse_rmats_directory,
-    parse_rmats_file,
-)
+from epitoperank.splicing.parsers import rmats_source
 from epitoperank.splicing.schema import (
     CORE_EVENT_FIELDS,
     StandardEvent,
@@ -166,7 +162,7 @@ def _metadata_in_subdirs(directory: Path, max_depth: int = 3) -> list[Path]:
             children = sorted(current.iterdir(), key=lambda item: item.name)
         except OSError:
             return
-        if _find_file(current, METADATA_FILENAMES) and is_rmats_directory(current):
+        if _find_file(current, METADATA_FILENAMES) and rmats_source.has_directory_tables(current):
             hits.append(current)
         for child in children:
             if child.is_dir() and not child.name.startswith("."):
@@ -318,10 +314,17 @@ def load_dataset(input_path: str | Path) -> Dataset:
     de_genes: list[DifferentialGene] = []
     extra_files: dict[str, Path] = {}
 
+    def load_rmats() -> list[StandardEvent]:
+        if samples and (len(groups) != 2 or "" in groups):
+            raise rmats_source.RmatsSampleMismatchError(
+                "rMATS metadata must assign each sample to one of the two groups in the original comparison."
+            )
+        return rmats_source.parse(directory, group1, group2)
+
     if is_directory_input:
-        if is_rmats_directory(directory):
+        if rmats_source.has_directory_tables(directory):
             source_format = "rMATS"
-            events = parse_rmats_directory(directory, group1, group2)
+            events = load_rmats()
         else:
             standard_path = _find_standard_event_table(directory)
             if standard_path:
@@ -355,7 +358,7 @@ def load_dataset(input_path: str | Path) -> Dataset:
         # A single file was given: one rMATS JC table or a standardized table.
         if _looks_like_rmats_table(directory):
             source_format = "rMATS"
-            events = parse_rmats_file(directory)
+            events = load_rmats()
         else:
             source_format = "standard"
             events = load_events_tsv(directory)

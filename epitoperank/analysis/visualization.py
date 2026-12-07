@@ -155,6 +155,32 @@ def _save(fig: Figure, output_dir: Path, name: str, title: str, caption: str) ->
     return FigureResult(name=name, title=title, png_path=png_path, svg_path=svg_path, caption=caption)
 
 
+def _missing_data_hint(events: Sequence[StandardEvent], figure_name: str) -> str:
+    """Return actionable companion-file guidance for non-rMATS empty figures."""
+    tools = {str(getattr(ev, "source_tool", "") or "").lower() for ev in events}
+    tables = {str(getattr(ev, "source_table_type", "") or "").lower() for ev in events}
+    if "leafcutter" in tools:
+        if figure_name == "volcano":
+            if "effect_sizes" in tables and "cluster_significance" not in tables:
+                return " Add *_cluster_significance.txt alongside effect_sizes to supply FDR."
+            if "cluster_significance" in tables and "effect_sizes" not in tables:
+                return " Add *_effect_sizes.txt alongside cluster_significance to supply delta PSI."
+            return " Supply both *_cluster_significance.txt and *_effect_sizes.txt."
+        if figure_name in {"psi_heatmap", "psi_distribution"}:
+            return " Add *_perind.counts.txt (n/d ratios) and sample_metadata.tsv to enable this chart."
+    if "suppa2" in tools:
+        if figure_name == "volcano":
+            return " Supply the matching .dpsi table to enable the volcano plot."
+        if figure_name in {"psi_heatmap", "psi_distribution"}:
+            return " Add the matching .psi table and sample_metadata.tsv to enable this chart."
+    if "majiq" in tools:
+        if figure_name == "volcano":
+            return " Supply a VOILA delta-PSI or HET TSV export to enable the volcano plot."
+        if figure_name in {"psi_heatmap", "psi_distribution"}:
+            return " Export group *_mean_psi / *_median_psi columns in VOILA TSV to enable this chart."
+    return ""
+
+
 # 中文备注：统计分析：辅助处理plotvolcano（参数：events、output_dir、fdr_threshold、delta_psi_threshold）
 def plot_volcano(
     events: Sequence[StandardEvent],
@@ -171,9 +197,23 @@ def plot_volcano(
         if event.delta_psi is not None and event.fdr is not None
     ]
     if not points:
-        ax.text(0.5, 0.5, "No events with both delta PSI and FDR", ha="center", va="center")
+        hint = _missing_data_hint(events, "volcano")
+        ax.text(
+            0.5,
+            0.5,
+            f"No events with both delta PSI and FDR{chr(10) + hint.strip() if hint else ''}",
+            ha="center",
+            va="center",
+            fontsize=9,
+        )
         ax.set_axis_off()
-        return _save(fig, output_dir, "volcano", "Splicing volcano plot", "No events had both delta PSI and FDR values, so the volcano plot is empty.")
+        return _save(
+            fig,
+            output_dir,
+            "volcano",
+            "Splicing volcano plot",
+            f"No events had both delta PSI and FDR values, so the volcano plot is empty.{hint}",
+        )
     deltas = np.array([point[0] for point in points])
     fdrs = np.array([max(point[1], 1e-300) for point in points])
     neg_log_fdr = -np.log10(fdrs)
@@ -245,9 +285,23 @@ def plot_psi_heatmap(
         reverse=True,
     )[:top_n]
     if not ranked or not sample_ids:
-        ax.text(0.5, 0.5, "No per-sample PSI values available", ha="center", va="center")
+        hint = _missing_data_hint(events, "psi_heatmap")
+        ax.text(
+            0.5,
+            0.5,
+            f"No per-sample PSI values available{chr(10) + hint.strip() if hint else ''}",
+            ha="center",
+            va="center",
+            fontsize=9,
+        )
         ax.set_axis_off()
-        return _save(fig, output_dir, "psi_heatmap", "PSI heatmap", "No events with PSI values were available for the heatmap.")
+        return _save(
+            fig,
+            output_dir,
+            "psi_heatmap",
+            "PSI heatmap",
+            f"No events with PSI values were available for the heatmap.{hint}",
+        )
     matrix = np.full((len(ranked), len(sample_ids)), np.nan)
     for row, event in enumerate(ranked):
         for column, sample_id in enumerate(sample_ids):
@@ -306,10 +360,18 @@ def plot_psi_distribution(
         reverse=True,
     )[:top_n]
     if not ranked or len(groups) < 2:
-        for ax in axes:
-            ax.text(0.5, 0.5, "Insufficient data", ha="center", va="center")
+        hint = _missing_data_hint(events, "psi_distribution")
+        for idx, ax in enumerate(axes):
+            msg = f"Insufficient data{chr(10) + hint.strip() if (hint and idx == 0) else ''}"
+            ax.text(0.5, 0.5, msg, ha="center", va="center", fontsize=9)
             ax.set_axis_off()
-        return _save(fig, output_dir, "psi_distribution", "PSI distribution", "No PSI values were available for the distribution plot.")
+        return _save(
+            fig,
+            output_dir,
+            "psi_distribution",
+            "PSI distribution",
+            f"No PSI values were available for the distribution plot.{hint}",
+        )
     for ax, group in zip(axes, groups[:2]):
         group_samples = [sample.sample_id for sample in samples if sample.group == group]
         data = []

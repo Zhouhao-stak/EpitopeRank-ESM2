@@ -22,6 +22,7 @@ from epitoperank.agents.policy import build_deterministic_clients, speaker_order
 from epitoperank.agents.prompts import SELECTOR_PROMPT
 from epitoperank.llm.client import build_model_client
 from epitoperank.llm.fallback import TERMINATION_TOKEN, DeterministicSelectorClient
+from epitoperank.peptide.compliance import is_local_url, is_offline_mode
 from epitoperank.tools import build_tools
 from epitoperank.tools.context import RunContext
 
@@ -95,7 +96,8 @@ async def _run_team_async(context: RunContext) -> TeamRunResult:
     analyst_client: Any = None
     interpreter_client: Any = None
     selector_client: Any = None
-    if context.settings.llm.configured:
+    llm = context.settings.llm
+    if llm.usable and (not is_offline_mode() or is_local_url(llm.base_url)):
         try:
             # ``tools_expected=True`` keeps vendor reasoning modes that break
             # tool calling switched off (see epitoperank.llm.client).

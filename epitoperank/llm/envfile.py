@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 #: Keys that carry a secret and must never be echoed back verbatim.
-SECRET_KEYS: frozenset[str] = frozenset({"MODEL_API_KEY"})
+SECRET_KEYS: frozenset[str] = frozenset({"MODEL_API_KEY", "EPITOPERANK_ESM2_API_KEY"})
 
 #: Model presets offered by the UI ("one click instead of three fields").
 PRESETS: dict[str, dict[str, str]] = {
@@ -76,6 +76,10 @@ ALLOWED_KEYS: tuple[str, ...] = (
     "EPITOPERANK_LLM_MAX_CALLS",
     "EPITOPERANK_LLM_MAX_GENES",
     "EPITOPERANK_ENABLE_PUBMED",
+    "EPITOPERANK_ESM2_URL",
+    "EPITOPERANK_ESM2_API_KEY",
+    "EPITOPERANK_ESM2_ENSEMBLE",
+    "EPITOPERANK_ESM2_TIMEOUT",
 )
 
 
@@ -227,7 +231,13 @@ def write_env_values(updates: dict[str, str]) -> tuple[Path, list[str]]:
         upper = str(key).strip().upper()
         if upper not in ALLOWED_KEYS:
             continue
-        clean[upper] = str(value).strip()
+        cleaned = str(value).strip()
+        if len(cleaned.splitlines()) > 1 or any(
+            ord(ch) < 32 or ch in ("\x7f", "\x85", "\u2028", "\u2029")
+            for ch in cleaned
+        ):
+            raise ValueError(f"invalid control or line-break character in value for {upper}")
+        clean[upper] = cleaned
 
     lines: list[str] = []
     if target.is_file():

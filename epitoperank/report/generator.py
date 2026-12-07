@@ -78,10 +78,15 @@ def build_interpretation(context: RunContext) -> str:
     lines: list[str] = []
     total = len(events)
     sig_count = len(significant)
+    sample_clause = (
+        f"from {len(dataset.samples)} samples comparing {control} versus {experiment}"
+        if dataset.samples
+        else f"from {dataset.source_format} summary statistics"
+    )
     lines.append(
         f"The analysis processed {total} alternative splicing events "
         f"({', '.join(f'{key}={value}' for key, value in _event_type_counts(events).items())}) "
-        f"from {len(dataset.samples)} samples comparing {control} versus {experiment}."
+        f"{sample_clause}."
     )
     if context.filter_report is not None:
         report = context.filter_report
@@ -95,7 +100,11 @@ def build_interpretation(context: RunContext) -> str:
 
     if candidates:
         top = candidates[:5]
-        gene_names = [item.gene_symbol or item.gene_id for item in top]
+        gene_names = list(dict.fromkeys(
+            ", ".join(part.strip() for part in str(item.gene_symbol or item.gene_id).split(",") if part.strip())
+            for item in top
+            if (item.gene_symbol or item.gene_id)
+        ))
         lines.append(
             "The highest-ranked candidate events involve "
             + ", ".join(gene_names)
@@ -173,13 +182,13 @@ class ReportGenerator:
         candidate_rows = "".join(
             "<tr>"
             f"<td>{index}</td>"
-            f"<td>{html.escape(str(item.gene_symbol or item.gene_id))}</td>"
+            f"<td>{html.escape(', '.join(p.strip() for p in str(item.gene_symbol or item.gene_id).split(',') if p.strip()))}</td>"
             f"<td>{html.escape(item.event_type)}</td>"
             f"<td>{_fmt(item.delta_psi)}</td>"
             f"<td>{_fmt(item.fdr)}</td>"
             f"<td>{item.score:.3f}</td>"
             "</tr>"
-            for index, item in enumerate(context.candidates[:20], start=1)
+            for index, item in enumerate(context.candidates[:10], start=1)
         )
         enrichment_rows = "".join(
             "<tr>"
@@ -189,7 +198,7 @@ class ReportGenerator:
             f"<td>{item.fold_enrichment}</td>"
             f"<td>{_fmt(item.fdr)}</td>"
             "</tr>"
-            for item in context.enrichment[:20]
+            for item in context.enrichment[:8]
         )
         figure_blocks = "".join(
             f"<figure><img src=\"data:image/png;base64,{self._embed(figure.png_path)}\" "
@@ -200,7 +209,7 @@ class ReportGenerator:
         evidence_items = "".join(
             f"<li><b>{html.escape(gene)}</b>: {html.escape(entries[0].text)} "
             f"<i>({html.escape(entries[0].source)})</i></li>"
-            for gene, entries in list(context.evidence.items())[:15]
+            for gene, entries in list(context.evidence.items())[:8]
             if entries
         )
         reference_items = "".join(f"<li>{html.escape(reference)}</li>" for reference in references)
@@ -232,7 +241,8 @@ class ReportGenerator:
  h1 {{ border-bottom: 2px solid #145c54; padding-bottom: .4rem; }}
  h2 {{ color: #145c54; margin-top: 2.2rem; }}
  table {{ border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .92rem; }}
- th, td {{ border: 1px solid #e4e8ea; padding: .42rem .62rem; text-align: left; }}
+ .table-wrap {{ overflow-x: auto; max-width: 100%; }}
+ th, td {{ border: 1px solid #e4e8ea; padding: .42rem .62rem; text-align: left; overflow-wrap: anywhere; }}
  th {{ background: #f5f7f8; color: #145c54; font-weight: 600; }}
  tr:nth-child(even) td {{ background: #fafbfb; }}
  figure {{ margin: 1.6rem 0; text-align: center; }}
@@ -250,50 +260,38 @@ class ReportGenerator:
 <body>
 <h1>EpitopeRank Analysis Report</h1>
 <p class="meta">Project <b>{html.escape(context.project_id)}</b> &middot; generated {_report_time()} &middot; {REPORT_VERSION}</p>
-<p class="meta">User query: &ldquo;{html.escape(context.query)}&rdquo; &middot; input: {html.escape(str(dataset.source_dir))} ({html.escape(dataset.source_format)})</p>
+<p class="meta">User query: &ldquo;{html.escape(context.query)}&rdquo; &middot; input: {html.escape(Path(str(dataset.source_dir)).name or str(dataset.source_dir))} ({html.escape(dataset.source_format)})</p>
 
-<h2>1. Summary</h2>
+<h2>1. Executive Summary</h2>
 <p>{html.escape(interp_first)}</p>
 <ul>
 {''.join(f'<li>{html.escape(line)}</li>' for line in interp_rest)}
 </ul>
-<table>
-<tr><th>Metric</th><th>Value</th></tr>
+<div class="table-wrap"><table>
+<tr><th style="width:28%">Metric</th><th>Value</th></tr>
 {''.join(f'<tr><td>{html.escape(key)}</td><td>{html.escape(str(value))}</td></tr>' for key, value in summary_stats.items())}
-</table>
+</table></div>
 
-<h2>2. Methods</h2>
-<p>Alternative splicing events were parsed from <code>{html.escape(dataset.source_format)}</code> output and
-normalized to the EpitopeRank <code>AS_event_master</code> contract (event_id, gene_id, gene_symbol, event_type,
-coordinates, per-sample PSI, delta_PSI, p_value, FDR). Significance filtering applied
-FDR &lt; {_fmt(context.settings.analysis.fdr_threshold)} and |delta PSI| &gt; {_fmt(context.settings.analysis.delta_psi_threshold)}
-with quality gating (minimum {context.settings.analysis.min_support_reads} supporting reads,
-minimum {context.settings.analysis.min_valid_samples} valid samples, single-sample-driven and
-mapping-ambiguity events excluded). Candidates were ranked by a composite score
-(0.4 significance, 0.3 effect size, 0.2 biological relevance, 0.1 literature evidence).
-Functional enrichment used a hypergeometric over-representation test against the supplied
-background annotation. Figures were rendered with matplotlib; the report was generated by
-EpitopeRank's report agent.</p>
-<p>{html.escape(_trace_methods())}</p>
+<!-- ANTIGEN_PRIMARY_SLOT -->
 
-<h2>3. Results</h2>
-<h3>3.1 Top candidate events</h3>
-<table>
+<h2>3. Upstream Alternative Splicing Overview (Condensed)</h2>
+<p class="meta"><b>Splicing Methods:</b> Parsed from <code>{html.escape(dataset.source_format)}</code> into <code>AS_event_master</code>;
+filtered at FDR &lt; {_fmt(context.filter_report.fdr_threshold if context.filter_report else context.settings.analysis.fdr_threshold)}, |delta PSI| &gt; {_fmt(context.filter_report.delta_psi_threshold if context.filter_report else context.settings.analysis.delta_psi_threshold)}
+(min reads={context.filter_report.min_support_reads if context.filter_report else context.settings.analysis.min_support_reads}, min samples={context.filter_report.min_valid_samples if context.filter_report else context.settings.analysis.min_valid_samples});
+ranked by composite score (0.4 significance, 0.3 effect size, 0.2 biology, 0.1 literature).</p>
+{f'<p class="meta">{html.escape(_trace_methods())}</p>' if _trace_methods() else ''}
+<h3>3.1 Top 10 upstream splicing events</h3>
+<div class="table-wrap"><table>
 <tr><th>Rank</th><th>Gene</th><th>Event type</th><th>delta PSI</th><th>FDR</th><th>Score</th></tr>
 {candidate_rows or '<tr><td colspan="6">No significant events passed the configured gates.</td></tr>'}
-</table>
-<h3>3.2 Functional enrichment</h3>
-<table>
-<tr><th>Term</th><th>Ontology</th><th>Genes</th><th>Fold enrichment</th><th>FDR</th></tr>
-{enrichment_rows or '<tr><td colspan="5">No enriched terms (no annotation supplied or nothing significant).</td></tr>'}
-</table>
+</table></div>
+{f'<h3>3.2 Functional enrichment (Top 8)</h3><div class="table-wrap"><table><tr><th>Term</th><th>Ontology</th><th>Genes</th><th>Fold enrichment</th><th>FDR</th></tr>{enrichment_rows}</table></div>' if enrichment_rows else ''}
 {hypothesis_tests}
 
-<h2>4. Figures</h2>
+<h2>4. Splicing Figures</h2>
 {figure_blocks or '<p>No figures were generated.</p>'}
 
-<h2>5. Biological interpretation</h2>
-<p>{html.escape(interpretation).replace(chr(10) + chr(10), '</p><p>')}</p>
+<h2>5. Biological Interpretation &amp; Evidence</h2>
 <h3>5.1 Literature evidence</h3>
 <ul>{evidence_items or '<li>No literature records available for the candidate genes.</li>'}</ul>
 {('<h3>5.2 AI-assisted interpretation</h3>' + ai_narrative) if ai_narrative else ''}
@@ -352,22 +350,20 @@ Workflow log entries: {len(context.workflow_log)}. All results are reproducible 
                 styles["Normal"],
             ),
             Paragraph(f"User query: {context.query}", styles["Normal"]),
-            Spacer(1, 6 * mm),
-            Paragraph("1. Summary", heading_style),
-            Paragraph(interpretation.replace("\n\n", "</p><p>"), body_style),
             Spacer(1, 4 * mm),
-            Paragraph("2. Methods", heading_style),
+            Paragraph("Upstream Alternative Splicing Overview (Condensed)", heading_style),
+            Paragraph(interpretation.replace("\n\n", "</p><p>"), body_style),
+            Spacer(1, 2 * mm),
             Paragraph(
-                "Events were normalized to the AS_event_master contract; significance gates "
-                f"FDR &lt; {context.settings.analysis.fdr_threshold} and |delta PSI| &gt; "
-                f"{context.settings.analysis.delta_psi_threshold} with quality gating; candidates ranked by "
-                "composite score (0.4 significance / 0.3 effect / 0.2 biology / 0.1 literature); "
-                "enrichment by hypergeometric test against the supplied background.",
+                "<b>Methods:</b> Normalized to AS_event_master; filtered at "
+                f"FDR &lt; {context.settings.analysis.fdr_threshold}, |delta PSI| &gt; "
+                f"{context.settings.analysis.delta_psi_threshold}; ranked by composite score "
+                "(0.4 significance / 0.3 effect / 0.2 biology / 0.1 literature).",
                 body_style,
             ),
-            Spacer(1, 4 * mm),
+            Spacer(1, 2 * mm),
             Paragraph(html.escape(_trace_methods()), body_style),
-            Paragraph("3. Results", heading_style),
+            Paragraph("Top 10 Upstream Splicing Events", heading_style),
         ]
 
         if context.candidates:
@@ -381,7 +377,7 @@ Workflow log entries: {len(context.workflow_log)}. All results are reproducible 
                     _fmt(item.fdr),
                     f"{item.score:.3f}",
                 ]
-                for index, item in enumerate(context.candidates[:15], start=1)
+                for index, item in enumerate(context.candidates[:10], start=1)
             )
             table = Table(table_data, repeatRows=1)
             table.setStyle(
@@ -397,11 +393,11 @@ Workflow log entries: {len(context.workflow_log)}. All results are reproducible 
 
         if context.enrichment:
             story.append(Spacer(1, 4 * mm))
-            story.append(Paragraph("3.2 Functional enrichment", heading_style))
+            story.append(Paragraph("Functional Enrichment (Top 8)", heading_style))
             enrichment_data = [["Term", "Ontology", "Genes", "Fold", "FDR"]]
             enrichment_data.extend(
                 [item.term, item.ontology, str(item.gene_count), str(item.fold_enrichment), _fmt(item.fdr)]
-                for item in context.enrichment[:12]
+                for item in context.enrichment[:8]
             )
             enrichment_table = Table(enrichment_data, repeatRows=1)
             enrichment_table.setStyle(
@@ -454,17 +450,13 @@ Workflow log entries: {len(context.workflow_log)}. All results are reproducible 
                 story.append(Paragraph(f"&bull; <b>{item.code}</b>: {item.interpretation}", body_style))
 
         story.append(Spacer(1, 4 * mm))
-        story.append(Paragraph("4. Figures", heading_style))
+        story.append(Paragraph("Splicing Figures", heading_style))
         for figure in context.figures:
             if figure.png_path.is_file():
                 story.append(Spacer(1, 3 * mm))
                 story.append(Paragraph(figure.title, styles["Heading4"]))
                 story.append(Image(str(figure.png_path), width=150 * mm, height=100 * mm, kind="proportional"))
                 story.append(Paragraph(figure.caption, styles["Italic"]))
-
-        story.append(Spacer(1, 4 * mm))
-        story.append(Paragraph("5. Biological interpretation", heading_style))
-        story.append(Paragraph(interpretation.replace("\n\n", "</p><p>"), body_style))
 
         narrative = self._narrative()
         if narrative.get("source") == "llm":
@@ -895,7 +887,16 @@ Workflow log entries: {len(context.workflow_log)}. All results are reproducible 
             "samples": len(context.dataset.samples),
         }
         if context.filter_report is not None:
-            stats["filter"] = context.filter_report.as_dict()
+            fr = context.filter_report
+            excluded_parts = ", ".join(
+                f"{k.replace('_', ' ')}: {v}" for k, v in (fr.excluded or {}).items() if v
+            )
+            stats["filter"] = (
+                f"FDR < {_fmt(fr.fdr_threshold)}, |delta PSI| > {_fmt(fr.delta_psi_threshold)} "
+                f"({fr.output_count} / {fr.input_count} retained"
+                + (f"; excluded: {excluded_parts}" if excluded_parts else "")
+                + ")"
+            )
         support = getattr(context, "replicate_support", None)
         if support:
             stats["replicate support"] = (
