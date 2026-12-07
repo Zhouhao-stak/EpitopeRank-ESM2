@@ -5615,13 +5615,18 @@ async function confirmIngest() {
       const response = await fetch('/api/ingest/apply', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({input_dir:ctx.uploadDir, mapping:{adapter:'bgi_single_sample',sample_groups:ingestState.mapping.sample_groups}})});
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'HTTP ' + response.status);
-      closeIngestModal();
       const statusDiv = ctx.statusDiv || document.getElementById('stat-status');
-      if (statusDiv) statusDiv.textContent = ingestT('探索性事件表已生成：', 'Exploratory event table created: ') + result.path + ingestT('。原报告没有组间 p 值或 FDR，不会报告显著差异。', '. No differential p-values or FDR were available.');
-    } catch (error) {
-      if (errorDiv) errorDiv.textContent = error.message;
-    } finally {
       ingestState.applying = false;
+      closeIngestModal();
+      if (statusDiv) {
+        statusDiv.innerHTML = '<span class="status status-running"><span class="status-dot"></span>' +
+          ingestT('华大探索性事件表已生成，开始探索性分析…（原报告无组间 p 值/FDR）', 'BGI exploratory table created, starting analysis… (no differential p-values/FDR)') +
+          '</span>';
+      }
+      runAnalysisOnDir(ctx.analysisQuery, result.path, ctx.projectName, statusDiv, '');
+    } catch (error) {
+      if (ingestState) ingestState.applying = false;
+      if (errorDiv) errorDiv.textContent = error.message;
       updateIngestConfirmState();
     }
     return;
